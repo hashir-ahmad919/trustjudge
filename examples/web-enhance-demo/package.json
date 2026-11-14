@@ -1,0 +1,20 @@
+{
+  "name": "example-web-enhance-demo",
+  "private": true,
+  "type": "module",
+  "description": "Example: a tiny page with an Enhance button, tested at two layers with Playwright and @trustjudge/playwright.",
+  "scripts": {
+    "start": "node server.ts",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trustjudge/core": "workspace:*",
+    "@trustjudge/playwright": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

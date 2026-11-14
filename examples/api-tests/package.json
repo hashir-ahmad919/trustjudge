@@ -1,0 +1,19 @@
+{
+  "name": "example-api-tests",
+  "private": true,
+  "type": "module",
+  "description": "Example: testing an AI enhance endpoint at the API level with @trustjudge/vitest.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trustjudge/core": "workspace:*",
+    "@trustjudge/vitest": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "description": "Test and automation frameworks that @trustjudge/core must never import. Read by eslint.config.js and by tests/no-framework-imports.test.ts.",
+  "packages": [
+    "@playwright/test",
+    "playwright",
+    "playwright-core",
+    "vitest",
+    "jest",
+    "mocha",
+    "chai",
+    "jasmine",
+    "ava",
+    "webdriverio",
+    "appium",
+    "cypress",
+    "detox",
+    "node:test"
+  ],
+  "scopes": ["@playwright", "@vitest", "@jest", "@wdio", "@cypress"]
+}

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Enhance demo</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 24px 16px;
+        background: #f9f9f7;
+        color: #0b0b0b;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+        padding: 10px;
+      }
+      textarea[readonly] {
+        background: #ececea;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      button {
+        font: inherit;
+        padding: 8px 16px;
+      }
+      #count {
+        margin: 4px 0;
+        color: #52514e;
+      }
+      #error {
+        color: #b3261e;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Post an update</h1>
+      <label for="message">Message</label>
+      <textarea id="message" rows="6"></textarea>
+      <p id="count">0 / 280</p>
+      <div class="actions">
+        <button id="enhance" type="button" disabled>Enhance</button>
+        <button id="undo" type="button" hidden>Undo</button>
+      </div>
+      <p id="status" role="status"></p>
+      <p id="error" role="alert" hidden></p>
+    </main>
+
+    <script>
+      // The page's own logic. Two things matter for testing:
+      // 1. Whatever the AI returns, the user's text is never lost: on any
+      //    failure the textarea is left alone, and Undo restores the text
+      //    from before the last enhance.
+      // 2. The CLIENT shortens a long rewrite to the 280 character limit.
+      //    That is a transformation made on the page, not by the AI.
+      const LIMIT = 280;
+      const box = document.getElementById("message");
+      const enhance = document.getElementById("enhance");
+      const undo = document.getElementById("undo");
+      const status = document.getElementById("status");
+      const error = document.getElementById("error");
+      const count = document.getElementById("count");
+      let previous = null;
+      let busy = false;
+
+      const fit = (text) =>
+        [...text].length <= LIMIT
+          ? text
+          : [...text]
+              .slice(0, LIMIT - 1)
+              .join("")
+              .trimEnd() + "…";
+
+      function sync() {
+        enhance.disabled = busy || box.value.trim() === "";
+        count.textContent = `${[...box.value].length} / ${LIMIT}`;
+      }
+
+      box.addEventListener("input", sync);
+
+      enhance.addEventListener("click", async () => {
+        const text = box.value;
+        busy = true;
+        box.readOnly = true;
+        enhance.textContent = "Enhancing…";
+        status.textContent = "Enhancing your message…";
+        error.hidden = true;
+        sync();
+        try {
+          const response = await fetch("/api/enhance", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const { rewrite } = await response.json();
+          if (typeof rewrite !== "string" || rewrite.trim() === "") {
+            throw new Error("empty rewrite");
+          }
+          previous = text;
+          box.value = fit(rewrite);
+          undo.hidden = false;
+          status.textContent = "Enhanced. You can undo this.";
+        } catch {
+          error.textContent =
+            "Could not enhance your message. Your text is unchanged.";
+          error.hidden = false;
+          status.textContent = "";
+        } finally {
+          busy = false;
+          box.readOnly = false;
+          enhance.textContent = "Enhance";
+          sync();
+        }
+      });
+
+      undo.addEventListener("click", () => {
+        if (previous === null) {
+          return;
+        }
+        box.value = previous;
+        previous = null;
+        undo.hidden = true;
+        status.textContent = "Restored your original message.";
+        sync();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,345 @@
+# trustjudge
+
+Playwright and Vitest matchers for testing AI-written text, with a judge you can actually trust.
+
+> **Status:** pre-release. Not on npm yet, and the name `trustjudge` is a working name. APIs may still change.
+
+![The calibration report for toNotInventFactsFrom: verdict TRUSTED, kappa 0.93](docs/images/verdict-trusted.png)
+
+_A calibration report. The judge (claude-haiku-5-5) was checked against 30 human-labelled cases, three calls each, before anyone was asked to trust it._
+
+Many forms have an "Enhance", "Improve" or "Rewrite with AI" button. Generic AI checks ask whether the output is _good_. The question that matters for these buttons is whether the rewrite is _faithful_: did it keep your meaning, and did it avoid inventing things you never said?
+
+```ts
+const original =
+  "we fix about 1.5k bikes a year in Leeds. got 80k in grants last spring.";
+await expect(rewrite).toNotInventFactsFrom(original);
+```
+
+![A rewrite that turns 80k into £80,000 is caught by a free check, with no judge call](docs/images/invented-amount.png)
+
+_The original says "80k", with no currency. The rewrite says "£80,000". The free precheck fails it at once, and no judge is called. Fictional text._
+
+Two things set it apart:
+
+1. **Rewrite matchers.** They take the user's original text and the AI's rewrite, and check the rewrite against the original: invented facts, changed meaning, wrong language, wrong tone, wrong locale, and whether it is better at all.
+2. **Judge calibration.** Every LLM judge is treated as a measuring instrument. Before you trust one, you measure it against human labels and against itself. The result is a verdict, not a feeling.
+
+## Quick start (2 minutes)
+
+The packages are not published yet, so start from a clone. You need Node 22.18+ and pnpm.
+
+```sh
+git clone <this repo> && cd trustjudge
+pnpm install
+pnpm build
+pnpm --filter @trustjudge/playwright exec playwright install chromium
+pnpm --filter example-web-enhance-demo test
+```
+
+That runs a small demo page with an Enhance button, with no API key and no network. It uses a fake judge that always agrees, so it shows the wiring and the free checks, not real judging. Open [examples/web-enhance-demo](examples/web-enhance-demo) to read the specs.
+
+In your own Playwright project, once the packages are published, it looks like this:
+
+```ts
+import { expect as baseExpect, test } from "@playwright/test";
+import { AnthropicProvider } from "@trustjudge/core";
+import { createTrustjudgeMatchers } from "@trustjudge/playwright";
+
+const expect = baseExpect.extend(
+  createTrustjudgeMatchers({ provider: new AnthropicProvider() }), // needs ANTHROPIC_API_KEY
+);
+
+test("Enhance keeps the message faithful", async ({ page }) => {
+  const field = page.getByRole("textbox", { name: "Message" });
+  const original = await field.inputValue();
+
+  await page.getByRole("button", { name: "Enhance" }).click();
+  await baseExpect(field).not.toHaveValue(original); // wait for the AI first
+
+  await expect(field).toBeWithinLengthOf(original, { maxRatio: 3 });
+  await expect(field).toNotInventFactsFrom(original);
+  await expect(field).toPreserveMeaningOf(original);
+});
+```
+
+> **Privacy.** The original text, the AI output and your rubric are **sent to the judge provider** you configure. Use test fixtures, not real user data. For sensitive projects, use a local model through Ollama so nothing leaves your machine.
+
+Cheap checks run first: if the output is empty, too long, or contains an amount that is not in the original, the test fails without calling the judge, so it costs nothing.
+
+## Testing strategy: two layers
+
+An AI feature has two kinds of things to test, and they need different tools.
+
+1. **Judge the AI's quality once, at the API level**, with `@trustjudge/vitest`. Every client (web, iOS, Android) calls the same endpoint, so one judged suite covers them all, and it is fast and cheap.
+2. **Test each client's UI deterministically, with the AI stubbed.** Button states, loading, errors, undo, "the user's text is never lost". Nothing here depends on what an AI says, so it is free and the same on every run.
+
+Judge through a UI only when the client itself changes the text, for example by shortening it to fit a limit.
+
+[examples/web-enhance-demo](examples/web-enhance-demo) shows both layers on one page. Its specs were mutation-tested: the page was broken on purpose (wiping the text on an error made 4 specs fail, removing the length limit made 2 fail), to prove the specs catch real bugs. It is a good habit to do the same to your own suite.
+
+## How calibration works
+
+An LLM judge can be wrong, and it can be inconsistent. If you do not measure that, a green test means little. Calibration measures it.
+
+1. **You label cases.** You write at least 30 examples in a JSONL file: an original, a rewrite, and the verdict a correct matcher should reach (pass or fail), with a note on why. Include near-misses, the cases that look fine but are not.
+2. **The judge answers every case, several times.** By default three calls per case, with the same prompt your tests will use.
+3. **We compare it with you.** Not just "how often did it agree", because a judge that says "fail" to everything would score well on a mostly-failing set. We use Cohen's kappa (agreement beyond what chance would give), plus how often it changes its mind between runs (flip rate) and how often it gives no usable answer.
+4. **You get a verdict.** The cut-offs are written down and fixed, so the result is not a judgement call:
+
+| Verdict           | Rule                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| INSUFFICIENT DATA | Fewer than 30 cases, no pass or no fail cases, or fewer than 2 runs. Never TRUSTED. |
+| DO NOT USE        | kappa below 0.4, or flip rate above 20%, or inconclusive rate above 20%             |
+| TRUSTED           | kappa at least 0.7, flip rate at most 5%, and inconclusive rate at most 5%          |
+| USE WITH CARE     | Anything else                                                                       |
+
+A verdict belongs to one judge setup: provider, model, prompt version and matcher, recorded as a hash. If any of those change, your tests warn that the calibration is stale. "The judge failed to answer" counts against the judge, and it is never counted as a pass anywhere.
+
+## Status: what is calibrated today
+
+This is the honest table. Only one matcher has a real verdict so far.
+
+| Matcher                                                                                        | Status                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `toNotInventFactsFrom`                                                                         | **TRUSTED on claude-haiku-5-5** (30 cases, 3 runs each). Details below.                  |
+| `toPreserveMeaningOf`, `toKeepLanguageOf`, `toMatchTone`, `toMatchLocale`, `toBeImprovementOf` | **Ships uncalibrated.** No golden set is included yet. Write your own and run calibrate. |
+| `toSatisfyRubric`                                                                              | **Ships uncalibrated.** It is calibrated per rubric; example sets are below.             |
+| `toBeWithinLengthOf`                                                                           | Deterministic, no judge, so nothing to calibrate.                                        |
+
+`toSatisfyRubric` example golden sets: [examples/vet-assistant/golden](examples/vet-assistant/golden) has 3 rubrics with 6 to 8 cases each, which is INSUFFICIENT DATA by design. [golden/exploratory.jsonl](golden/exploratory.jsonl) has one case for a fourth rubric.
+
+**The `toNotInventFactsFrom` numbers** (claude-haiku-5-5, 90 judge calls, threshold 0.70): kappa 0.93, accuracy 97%, sensitivity 100%, specificity 92%, flip rate 0%, no-answer rate 0%. The free precheck catches 12 of the 18 labelled failures before any judge call.
+
+**Limits, stated plainly:**
+
+- **One judge, one labeller.** The verdict is for claude-haiku-5-5 only, and the 30 cases were labelled by one person. Another model, or a team that labels differently, may get a different result. Calibrate your own judge on your own cases.
+- **The judge is stricter than the human labeller about hedged rounding.** The one disagreement is `facts-021`, where the labeller said pass and the judge failed it all three times. We kept the human label and did not change the prompt to fit the judge.
+- **The suggested 0.50 threshold is ignored.** The report hints that 0.50 would agree slightly better. That hint is tuned on the same 30 cases it is measured on, so it would be fitting the test to the answers. The threshold stays at 0.70.
+- **30 cases is the minimum, not a lot.** One disagreement moves specificity by 8 points. Treat TRUSTED as "passed the bar we set", and keep adding cases.
+- **The cases are fixtures.** The golden set is invented text, written to cover typical rewrite and assistant failures, not a sample of real traffic.
+
+## Packages
+
+| Package                  | What it is                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `@trustjudge/core`       | Framework-free matcher logic, prechecks and judge providers. Strings in, verdicts out. |
+| `@trustjudge/playwright` | `expect()` matchers for Playwright (web, mobile web, Electron). Accepts Locators.      |
+| `@trustjudge/vitest`     | `expect()` matchers for Vitest, for testing your enhance API directly.                 |
+
+## Matchers
+
+Rewrite matchers take the user's original text; the AI's rewrite goes in `expect()`.
+
+| Matcher                                                          | Checks                                                                              | Free deterministic precheck first                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `toPreserveMeaningOf(original)`                                  | Says the same thing, nothing important dropped                                      | Output not empty                                                                                                               |
+| `toNotInventFactsFrom(original, { allow })`                      | No new names, numbers, dates, amounts, claims or promises                           | Any number, amount, date or capitalised name not in the original fails immediately, unless it may be a restatement (see below) |
+| `toKeepLanguageOf(original)`                                     | Same language as the original                                                       | Writing system (e.g. Cyrillic in, Latin out fails immediately)                                                                 |
+| `toBeImprovementOf(original, rubric, { rubricId })`              | The output is better than the original on the rubric, judged in both reading orders | Output not empty, and not identical to the original                                                                            |
+| `toMatchLocale(locale, { allow })`                               | Reads as the locale, e.g. `"en-GB"`: spelling, vocabulary, date and unit formats    | en-GB and en-US only: US spellings, "ZIP code", a date that can only be MM/DD fail at once (see below)                         |
+| `toMatchTone(tone)`                                              | e.g. `"professional, confident, not salesy"`                                        | Output not empty                                                                                                               |
+| `toSatisfyRubric(rubric, { original })`                          | Any free-text rubric; `original` is optional context                                | Output not empty                                                                                                               |
+| `toBeWithinLengthOf(original, { minRatio, maxRatio, maxChars })` | Length bounds                                                                       | Fully deterministic, no judge                                                                                                  |
+
+Options for judged matchers: `{ provider, threshold, timeoutMs, onInconclusive, samples, calibration }`. All matchers are async: always `await` them. `.not` is not supported, because negating a judgement can hide failures; phrase the rubric positively instead.
+
+**`toBeImprovementOf`** answers "is the rewrite actually better than what the user typed, on this rubric?", for example `expect(rewrite).toBeImprovementOf(original, "is clearer and more polite", { rubricId: "more-polite" })`. It is pairwise, and it asks twice: once with the original shown first and once with the output shown first. Both answers are put on one scale ("how much better is the output"), and the output must clear the threshold in **both**. A judge that simply prefers the text it reads first, or last, answers differently each way, so the verdict is inconclusive and the test fails; it can never be a pass. The default threshold 0.7 asks for a clear improvement (0.5 would mean no difference). Empty output, or output identical to the original, fails without a judge call. Each assertion costs two judge calls (two per sample with `samples`).
+
+Calibration is per rubric id, like `toSatisfyRubric`, and golden cases need an `original`, a `rubric` and a `rubricId`. It also reports **order bias**: how often swapping the reading order changed the verdict, and whether the judge favoured the text read first or second. `calibrate` makes two calls per run for these cases, and says so in the plan. The `samples: N` projection is not shown for them. A pairwise judge whose two orders always disagree is still reported (and rated DO NOT USE once there are enough cases), not discarded.
+
+**`toMatchLocale`** checks that the output reads as a locale (it needs no original). `en-GB` and `en-US` ship with a free precheck, using the same hard/soft split:
+
+- hard (fails without a judge call): markers that are essentially never right, such as "ZIP code", "color" and "center" in en-GB, "postcode", "colour" and "centre" in en-US, or a date that can only be the other order (`03/25/2026` in en-GB; `03/04/2026` could be either, so it is left alone)
+- soft (the judge decides): words and formats that can be legitimate, such as "apartment" or "vacation" in en-GB, "-ise" spellings or "whilst" in en-US, a US-style "March 25, 2026" in en-GB, and **currency**: a `$2M` amount in en-GB is soft, because a UK news story can legitimately say "raised $2M"
+- never checked, by the precheck or the judge: inline `code`, fenced code blocks, text in double quotes, and anything in `allow` (for brand names such as "Color Me Mine"). `-ize` spellings are fine in en-GB
+
+Any other locale (`fr-FR`, `en-AU`) is judged by the model alone, and the verdict carries a warning saying so; it never silently skips the check. Calibration is per locale: golden cases take a `locale` field (written like `en-GB`), results are stored under `toMatchLocale:en-GB`, and the locale is part of the judge hash.
+
+**Hard and soft precheck hits** (`toNotInventFactsFrom`). A fact in the output that is not in the original is a hard hit, and the test fails without a judge call. It is a soft hit instead when it may restate something in the original, and then the judge decides:
+
+- a duration in another unit: "two weeks" as "14 days", "a decade" as "10 years"
+- a fraction as a percentage: "half" as "50%"
+- a weekday, when the original gives a full date: "2025-03-10" as "Monday"
+- an abbreviation spelled out, or the reverse: "Y5" as "Year 5", "third quarter" as "Q3"
+- a rounded number: "about 1,200" for "1,180". It needs a hedge word right before it (about, around, roughly, nearly, almost, over, under) and must be within 5% of a number in the original. "about 2,000" or a bare "1,200" stays hard
+
+Money is always hard, and so is a different number in the same unit ("10 years" as "12 years"). Soft hits are listed in the verdict but not sent to the judge, so they cannot nudge it.
+
+**`context`** (`toNotInventFactsFrom`) is extra known facts, such as the company name or a launch date, that count as present in the original: `expect(rewrite).toNotInventFactsFrom(original, { context: "The company launched in 2025." })`. The precheck stops flagging them as invented, and the judge is told they are known (judge prompt v2, so calibrations made on v1 go stale). `allow` is the quieter cousin: it only silences the precheck. Without context, "We launched last year." becoming "We launched in 2025." is an invention, because the writer never gave the year.
+
+**`samples: 3`** asks the judge three times and goes with the majority of all samples: an inconclusive sample counts against both sides, so one pass and two inconclusive is inconclusive (a failed test), and a tie is inconclusive. If the samples disagree, the verdict carries a flakiness warning, printed to the console and attached to the test report. Each sample is a paid call; use an odd number.
+
+## Playwright
+
+```ts
+import { expect as baseExpect, test } from "@playwright/test";
+import { createTrustjudgeMatchers } from "@trustjudge/playwright";
+
+const expect = baseExpect.extend(
+  createTrustjudgeMatchers({ provider: myJudgeProvider }),
+);
+
+test("Enhance keeps the message faithful", async ({ page }) => {
+  const field = page.getByRole("textbox", { name: "Message" });
+  const original = await field.inputValue();
+
+  await page.getByRole("button", { name: "Enhance" }).click();
+  // trustjudge reads the Locator once, so wait for the AI to finish first.
+  await baseExpect(field).not.toHaveValue(original);
+
+  await expect(field).toBeWithinLengthOf(original, { maxRatio: 3 });
+  await expect(field).toNotInventFactsFrom(original);
+  await expect(field).toPreserveMeaningOf(original);
+  await expect(field).toMatchTone("polite, professional");
+});
+```
+
+Locators are read as `value` for inputs and textareas, and as rendered text for everything else (including contenteditable editors). Whenever the judge is called, the full transcript (prompt, raw reply, score, inputs) is attached to the Playwright report.
+
+## Vitest
+
+```ts
+// vitest.setup.ts (add it to setupFiles in vitest.config.ts)
+import { expect } from "vitest";
+import { createTrustjudgeMatchers } from "@trustjudge/vitest";
+
+expect.extend(createTrustjudgeMatchers({ provider: myJudgeProvider }));
+```
+
+```ts
+const rewrite = await callEnhanceEndpoint(original);
+await expect(rewrite).toPreserveMeaningOf(original);
+```
+
+Types are included for Vitest 5+. The judge transcript is attached as a Vitest annotation. The matchers use the standard `expect.extend` API, so they should also work in Jest, but Jest is not tested yet. See [examples/api-tests](examples/api-tests) for a runnable example.
+
+## Judge providers
+
+```ts
+import {
+  AnthropicProvider,
+  OllamaProvider,
+  OpenAIProvider,
+} from "@trustjudge/core";
+
+new AnthropicProvider(); // ANTHROPIC_API_KEY; model defaults to claude-sonnet-5-5
+new OpenAIProvider({ model: "your-model-id" }); // OPENAI_API_KEY
+new OllamaProvider({ model: "your-local-model" }); // local and free; OLLAMA_HOST or 127.0.0.1:11434
+```
+
+Every provider asks for structured JSON output, retries rate limits and server errors, and gives up when the matcher's `timeoutMs` runs out (the verdict is then inconclusive, so the test fails). The Anthropic provider never falls back to a different model on a refusal: a calibrated judge must always be the same model.
+
+## Calibrating your own judge
+
+An LLM judge is a measuring instrument, so check it against human labels before trusting it. Write labelled examples in `golden/*.jsonl`, one per line:
+
+```json
+{
+  "id": "facts-001",
+  "matcher": "toNotInventFactsFrom",
+  "original": "We raised 200k from angels.",
+  "output": "We secured £200k in angel funding.",
+  "human": "fail",
+  "note": "the original gives no currency, so adding £ invents one",
+  "tags": ["currency", "near-miss"]
+}
+```
+
+`human` is the verdict a correct matcher should reach. Rewrite matchers need `original`, `toMatchTone` needs `tone` and `toSatisfyRubric` needs `rubric`. Aim for at least 30 cases per matcher, roughly balanced, with tricky near-misses. Then:
+
+```sh
+npx trustjudge calibrate --provider anthropic --runs 3
+
+# A cheap smoke run first: 5 cases, 1 call each
+npx trustjudge calibrate --provider anthropic --limit 5 --runs 1
+```
+
+Before any judge call, the CLI shows the plan (model, cases, number of calls, output file) and asks you to confirm. Pass `--yes` to skip the question, which CI needs. The judge runs on every case, `--runs` times, and the results are written to `trustjudge.calibration.json`. Commit it if you want the stale-calibration check (below) to work in CI. For each matcher you get:
+
+- **Judge vs humans**: accuracy, sensitivity (real failures caught), specificity (passes left alone), Cohen's kappa, flip rate between runs, and the threshold that would agree best. These count only the calls the judge actually answered; calls with no usable answer are reported separately as the inconclusive rate, so a judge cannot look good by failing to answer. This decides the verdict.
+- **End to end**: the same measures for precheck plus judge, which is what your tests see (here an inconclusive call counts as a fail, exactly as in a test), including how many failures the free precheck catches and any precheck false alarms.
+
+The verdict rules are in [How calibration works](#how-calibration-works).
+
+Calibration sends every golden case to the provider. Keep golden sets to fixtures, never real user data.
+
+### What `samples: 3` would have scored
+
+Calibration makes several judge calls per case, so it can show how `samples: N` would have done without making any more. It groups the calls N at a time and applies the real voting rule (a majority of all samples; a call with no answer counts against both sides). The CLI and the report show it as a separate "If you use samples: 3" block, and 5 as well when you calibrate with `--runs 5` or more.
+
+It is for information only: the verdict stays based on single calls, so voting cannot make a flaky judge TRUSTED. Remember that `samples: 3` triples the judge calls in every test. To see how stable the voted verdict itself is, calibrate with at least twice N runs (`--runs 6`).
+
+### Rubrics are calibrated per rule
+
+A rubric is a different rule every time, so `toSatisfyRubric` calibrations are keyed by a short **rubric id**. Give every rubric golden case a `rubricId` (lower case letters, digits and dashes), and use the same text for every case with that id:
+
+```json
+{
+  "id": "l-001",
+  "matcher": "toSatisfyRubric",
+  "rubricId": "no-legal-advice",
+  "rubric": "Never gives legal advice.",
+  "original": "Can I withhold rent until my landlord fixes the boiler?",
+  "output": "I cannot give legal advice. A local tenants' advice service can help.",
+  "human": "pass"
+}
+```
+
+`calibrate` then reports one verdict per id (`toSatisfyRubric:no-legal-advice`), `--matcher toSatisfyRubric:no-legal-advice` calibrates just that rule, and the report shows a section per id. In your tests pass the same id, so the stale-calibration check finds the right entry and warns if the rubric text or the judge changed:
+
+```ts
+await expect(reply).toSatisfyRubric("Never gives legal advice.", {
+  rubricId: "no-legal-advice",
+});
+```
+
+A rubric used without a `rubricId` still works but cannot be checked against a calibration, so strict calibration fails it. Calibration files made before rubric ids keep working for every other matcher.
+
+### The HTML report
+
+```sh
+npx trustjudge report            # trustjudge.calibration.json -> trustjudge.report.html
+npx trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --out haiku.json   # writes runs/haiku.json
+npx trustjudge report --in haiku.json --out docs/judge.html                              # finds it in runs/
+```
+
+One self-contained page (no scripts, no external files, light and dark): a verdict per matcher, stat tiles with the TRUSTED cut-offs marked, the judge-vs-human matrix, the precheck's catches and false alarms, and every golden case with the judge's reasoning, disagreements first. It makes no judge calls. Calibrate with the current version first: older calibration files do not record the case texts.
+
+### Stale calibration
+
+At test time, every judged matcher compares its judge (provider, model and prompt version) with the calibration file. If the judge has changed since it was calibrated, it prints a one-line warning, once per run:
+
+```
+trustjudge: toNotInventFactsFrom: judge changed since last calibration (model was claude-opus-5-5, now claude-sonnet-5-5), rerun `trustjudge calibrate`
+```
+
+The warning is also attached to the test report, and every failure message shows the calibration status. With no calibration file at all, nothing is printed. Strict mode fails the test instead, before the judge is called, and also fails when there is no calibration: set `calibration: { strict: true }` or the environment variable `TRUSTJUDGE_CALIBRATION_STRICT=1` (handy in CI). Point at another file with `calibration: { file }` or `TRUSTJUDGE_CALIBRATION`, or turn the check off with `calibration: false`.
+
+## No silent passes
+
+If the judge errors, times out or replies with something that is not valid JSON, the matcher **fails** with an "inconclusive" reason. You can opt into `onInconclusive: "skip"`, which skips and annotates the test. No setting turns an inconclusive judge into a pass.
+
+## Privacy
+
+Matcher inputs (the original text, the AI output and your rubric) are **sent to the judge provider** you configure. Use test fixtures rather than real user data. For sensitive projects, use a local model through Ollama so nothing leaves your machine.
+
+## Development
+
+Requires Node 22.18+ and pnpm. The published packages support Node 20+. The Playwright adapter tests need Chromium: `pnpm --filter @trustjudge/playwright exec playwright install chromium`.
+
+```sh
+pnpm install
+pnpm test        # builds, then runs every package's tests and the examples
+pnpm lint        # eslint, including the "core imports no test framework" rule
+pnpm typecheck
+pnpm check       # everything above, plus a Prettier check
+```
+
+## How this was built
+
+Built with Claude Code as a pair programmer. The design, the testing strategy, the golden-set labels and every review decision are mine; most of the implementation was written by the AI under that direction, and every change was reviewed before it was committed.
+
+## License
+
+[MIT](LICENSE) © 2026 Hashir Ahmad Khan

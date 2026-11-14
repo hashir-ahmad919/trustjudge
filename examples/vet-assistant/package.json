@@ -1,0 +1,18 @@
+{
+  "name": "example-vet-assistant",
+  "private": true,
+  "type": "module",
+  "description": "Example: golden cases for a pet-health chat assistant, to calibrate a judge on two rubrics.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trustjudge/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

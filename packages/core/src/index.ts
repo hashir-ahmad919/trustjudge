@@ -1,0 +1,97 @@
+// Public API of @trustjudge/core. Framework-free: plain strings in, verdicts out.
+
+// Matchers. Each takes the AI output first, then its own argument and options.
+export {
+  toSatisfyRubric,
+  type RubricOptions,
+} from "./matchers/toSatisfyRubric";
+export { toPreserveMeaningOf } from "./matchers/toPreserveMeaningOf";
+export {
+  toNotInventFactsFrom,
+  type FactOptions,
+} from "./matchers/toNotInventFactsFrom";
+export { toKeepLanguageOf } from "./matchers/toKeepLanguageOf";
+export { toMatchTone } from "./matchers/toMatchTone";
+export { toMatchLocale, type LocaleOptions } from "./matchers/toMatchLocale";
+export {
+  toBeImprovementOf,
+  type ImprovementOptions,
+} from "./matchers/toBeImprovementOf";
+export {
+  toBeWithinLengthOf,
+  type LengthOptions,
+} from "./matchers/toBeWithinLengthOf";
+
+export type { JudgeProvider, JudgeRequest } from "./judge/provider";
+export { FakeProvider, type FakeReply } from "./judge/providers/fake";
+export {
+  AnthropicProvider,
+  type AnthropicProviderOptions,
+} from "./judge/providers/anthropic";
+export {
+  OpenAIProvider,
+  type OpenAIProviderOptions,
+} from "./judge/providers/openai";
+export {
+  OllamaProvider,
+  type OllamaProviderOptions,
+} from "./judge/providers/ollama";
+
+export {
+  DEFAULT_CALIBRATION_FILE,
+  DEFAULT_JUDGE_OPTIONS,
+  type CalibrationCheckOptions,
+  type JudgeOptions,
+  type ResolvedJudgeOptions,
+} from "./options";
+export {
+  resolveOutcome,
+  type CalibrationNote,
+  type JudgeDetails,
+  type JudgeSample,
+  type OnInconclusive,
+  type Outcome,
+  type Verdict,
+  type VerdictStage,
+  type VerdictStatus,
+} from "./verdict";
+export { formatVerdict } from "./format";
+
+export {
+  CALIBRATED_MATCHERS,
+  GoldenSetError,
+  loadGoldenSet,
+  parseGoldenSet,
+  type CalibratedMatcher,
+  type GoldenCase,
+  type HumanLabel,
+} from "./calibration/golden";
+export {
+  calibrate,
+  type CalibrateOptions,
+  type CaseResult,
+  type JudgeRun,
+  type MatcherCalibration,
+} from "./calibration/calibrate";
+export {
+  CALIBRATION_RULES,
+  decideVerdict,
+  type CalibrationVerdict,
+} from "./calibration/rules";
+export { judgeHash } from "./calibration/hash";
+export { renderReport, type ReportOptions } from "./calibration/report";
+export type {
+  Agreement,
+  Answer,
+  Confusion,
+  JudgeCall,
+} from "./calibration/stats";
+export {
+  mergeCalibrations,
+  readCalibrationFile,
+  writeCalibrationFile,
+  type CalibrationFile,
+} from "./calibration/file";
+export { TrustjudgeCalibrationError, TrustjudgeUsageError } from "./errors";
+export { checkCalibration, type JudgeIdentity } from "./calibration/staleness";
+export { assertNotNegated } from "./adapters";

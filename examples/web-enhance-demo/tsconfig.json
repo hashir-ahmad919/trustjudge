@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // server.ts runs directly on Node (type stripping), which needs the .ts in imports.
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["server.ts", "enhance.ts", "tests", "playwright.config.ts"]
+}

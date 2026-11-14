@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
+
+# Calibration results from real API runs: specific to whoever ran them.
+trustjudge.calibration.json
+smoke*.json
+runs/
+trustjudge.report.html
