@@ -1,4 +1,5 @@
 import type { JudgeProvider, JudgeRequest } from "../provider";
+import type { ModelSettings } from "../settings";
 
 /**
  * One scripted reply for the FakeProvider:
@@ -24,16 +25,24 @@ export type FakeReply =
 export class FakeProvider implements JudgeProvider {
   readonly name = "fake";
   readonly model: string;
+  readonly modelSettings?: ModelSettings;
   readonly calls: JudgeRequest[] = [];
 
   readonly #replies: FakeReply[];
   readonly #repeat: boolean;
 
+  /**
+   * `modelSettings` pretends the fake runs with settings such as an effort,
+   * to test how they flow into hashes, calibrations and verdicts.
+   */
   constructor(
     replies: FakeReply | FakeReply[],
-    options: { model?: string } = {},
+    options: { model?: string; modelSettings?: ModelSettings } = {},
   ) {
     this.model = options.model ?? "fake-judge";
+    if (options.modelSettings !== undefined) {
+      this.modelSettings = options.modelSettings;
+    }
     this.#repeat = !Array.isArray(replies);
     this.#replies = Array.isArray(replies) ? [...replies] : [replies];
   }

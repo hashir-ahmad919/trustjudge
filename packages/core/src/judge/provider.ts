@@ -1,3 +1,5 @@
+import type { ModelSettings } from "./settings";
+
 /**
  * What we send to a judge model. Kept as plain system + user text so every
  * provider (Anthropic, OpenAI, Ollama, fake) can map it to its own API.
@@ -16,8 +18,14 @@ export interface JudgeRequest {
 export interface JudgeProvider {
   /** Short provider name, e.g. "anthropic" or "fake". Shown in failure messages. */
   readonly name: string;
-  /** Model identifier. Shown in failure messages and, later, recorded with calibrations. */
+  /** Model identifier. Shown in failure messages and recorded with calibrations. */
   readonly model: string;
+  /**
+   * Settings that change the judge's answers, e.g. `{ effort: "high" }`.
+   * Part of the judge hash, so changing one makes a calibration stale. Leave
+   * it out when the provider sends the model's defaults.
+   */
+  readonly modelSettings?: ModelSettings;
   /**
    * Send the request and resolve with the model's raw text reply.
    * The signal aborts when core gives up waiting (timeout). Providers should

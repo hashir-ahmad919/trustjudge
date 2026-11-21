@@ -22,6 +22,7 @@ import {
   writeCalibrationFile,
   type CalibrationCheckOptions,
   type GoldenCase,
+  type ModelSettings,
 } from "../src";
 
 let dir: string;
@@ -51,6 +52,7 @@ function writeCalibration(
     promptId: string;
     promptVersion: string;
     rubric: string;
+    modelSettings: ModelSettings;
   }> = {},
   key = "toSatisfyRubric:polite",
 ) {
@@ -343,5 +345,69 @@ describe("calibration check at test time", () => {
       verdict: "INSUFFICIENT DATA",
     });
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("model settings such as effort", () => {
+  const withEffort = (effort: string) =>
+    new FakeProvider(
+      { score: 0.9, reasoning: "Polite." },
+      { modelSettings: { effort } },
+    );
+
+  it("goes stale when the judge sets an effort the calibration did not", async () => {
+    writeCalibration(file()); // calibrated on the model defaults
+    judge = withEffort("high");
+    const verdict = await check({ file: file() });
+
+    expect(verdict.judge?.calibration).toMatchObject({
+      status: "stale",
+      detail: "model settings were the model defaults, now effort high",
+    });
+    expect(verdict.warnings?.[0]).toContain(
+      "judge changed since last calibration",
+    );
+  });
+
+  it("goes stale when the effort changes, or is dropped", async () => {
+    writeCalibration(file(), { modelSettings: { effort: "high" } });
+
+    judge = withEffort("low");
+    expect((await check({ file: file() })).judge?.calibration).toMatchObject({
+      status: "stale",
+      detail: "model settings were effort high, now effort low",
+    });
+
+    judge = new FakeProvider({ score: 0.9, reasoning: "Polite." });
+    expect((await check({ file: file() })).judge?.calibration).toMatchObject({
+      status: "stale",
+      detail: "model settings were effort high, now the model defaults",
+    });
+  });
+
+  it("stays current when calibrate() and the test use the same effort", async () => {
+    judge = withEffort("high");
+    const cases: GoldenCase[] = [
+      { human: "pass" as const, output: "Dear customer, thank you." },
+      { human: "fail" as const, output: "whatever, deal with it" },
+    ].map((c, i) => ({
+      ...c,
+      id: `r${i}`,
+      matcher: "toSatisfyRubric",
+      rubricId: "polite",
+      rubric: "is polite",
+      source: { file: "x.jsonl", line: i + 1 },
+    }));
+    const results = await calibrate(cases, { provider: judge, runs: 2 });
+    expect(results[0]?.judge.modelSettings).toEqual({ effort: "high" });
+    writeCalibrationFile(file(), mergeCalibrations(undefined, results));
+
+    expect((await check({ file: file() })).judge?.calibration).toMatchObject({
+      status: "current",
+    });
+    judge = new FakeProvider({ score: 0.9, reasoning: "Polite." });
+    expect((await check({ file: file() })).judge?.calibration).toMatchObject({
+      status: "stale",
+    });
   });
 });

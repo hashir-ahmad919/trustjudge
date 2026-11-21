@@ -1,3 +1,4 @@
+import { judgeLabel } from "./judge/settings";
 import type { CalibrationNote, Verdict } from "./verdict";
 
 const DEFAULT_MAX_CHARS = 500;
@@ -37,7 +38,7 @@ export function formatVerdict(
   if (judge) {
     add(
       "judge",
-      `${judge.provider} / ${judge.model}, prompt ${judge.promptId} v${judge.promptVersion}, ${judge.durationMs} ms`,
+      `${judgeLabel(judge)}, prompt ${judge.promptId} v${judge.promptVersion}, ${judge.durationMs} ms`,
     );
     if (judge.orders) {
       const side = (name: string, o: typeof judge.orders.forward) =>
@@ -129,15 +130,21 @@ function stageText(verdict: Verdict): string {
   }
 }
 
-/** Shorten long text, saying how much was cut so nobody mistakes it for the full value. */
+/**
+ * Shorten long text, saying how much was cut so nobody mistakes it for the
+ * full value. Text is only cut when that makes it shorter: hiding 9 chars
+ * behind a 25-char "[truncated, ...]" note would only lose information.
+ */
 export function truncate(text: string, maxChars: number): string {
   // Array.from splits by code point, so we never cut an emoji in half.
   const chars = Array.from(text);
+  const whole = JSON.stringify(text);
   if (chars.length <= maxChars) {
-    return JSON.stringify(text);
+    return whole;
   }
   const kept = chars.slice(0, maxChars).join("");
-  return `${JSON.stringify(kept)}... [truncated, ${chars.length - maxChars} more chars]`;
+  const cut = `${JSON.stringify(kept)}... [truncated, ${chars.length - maxChars} more chars]`;
+  return Array.from(cut).length < Array.from(whole).length ? cut : whole;
 }
 
 function indentContinuation(value: string): string {

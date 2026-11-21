@@ -1,6 +1,11 @@
 import { statSync } from "node:fs";
 import { relative } from "node:path";
 import { TrustjudgeUsageError } from "../errors";
+import {
+  describeModelSettings,
+  sameModelSettings,
+  type ModelSettings,
+} from "../judge/settings";
 import type { CalibrationNote } from "../verdict";
 import { readCalibrationFile, type CalibrationFile } from "./file";
 import { calibrationKey } from "./golden";
@@ -18,6 +23,8 @@ export interface JudgeIdentity {
   rubric?: string | undefined;
   /** For toMatchLocale: the locale, which picks the calibration. */
   locale?: string | undefined;
+  /** Provider settings that change answers, e.g. { effort: "high" }. */
+  modelSettings?: ModelSettings | undefined;
 }
 
 // Read each calibration file once, and again only when it changes on disk.
@@ -96,6 +103,11 @@ export function checkCalibration(
   }
   if (judge.rubricId !== undefined && entry.rubric !== judge.rubric) {
     changes.push(`the text of rubric "${judge.rubricId}" changed`);
+  }
+  if (!sameModelSettings(was?.modelSettings, judge.modelSettings)) {
+    changes.push(
+      `model settings were ${describeModelSettings(was?.modelSettings)}, now ${describeModelSettings(judge.modelSettings)}`,
+    );
   }
   return {
     status: "stale",

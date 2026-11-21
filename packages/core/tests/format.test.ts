@@ -3,8 +3,10 @@ import {
   FakeProvider,
   formatVerdict,
   toBeWithinLengthOf,
+  toMatchTone,
   toSatisfyRubric,
 } from "../src";
+import { truncate } from "../src/format";
 
 // Design rule 3: every verdict explains itself.
 
@@ -70,5 +72,30 @@ describe("formatVerdict", () => {
       `"${"x".repeat(50)}"... [truncated, 1950 more chars]`,
     );
     expect(message.length).toBeLessThan(1000);
+  });
+
+  it("shows text in full when cutting it would not make it shorter", () => {
+    // 9 chars over the limit: a 25-char "[truncated, ...]" note would hide
+    // less than it costs (seen in a live run with a long judge reasoning).
+    expect(truncate("x".repeat(59), 50)).toBe(`"${"x".repeat(59)}"`);
+    // Well over the limit, it still cuts.
+    expect(truncate("x".repeat(100), 50)).toBe(
+      `"${"x".repeat(50)}"... [truncated, 50 more chars]`,
+    );
+  });
+
+  it("names the model settings in the judge line when they are set", async () => {
+    const judge = new FakeProvider(
+      { score: 0.9, reasoning: "Polite." },
+      { modelSettings: { effort: "high" } },
+    );
+    const verdict = await toMatchTone("Dear customer, thank you.", "polite", {
+      provider: judge,
+      calibration: false,
+    });
+    expect(verdict.judge?.modelSettings).toEqual({ effort: "high" });
+    expect(formatVerdict(verdict)).toContain(
+      "judge:      fake / fake-judge (effort high), prompt tone v1",
+    );
   });
 });

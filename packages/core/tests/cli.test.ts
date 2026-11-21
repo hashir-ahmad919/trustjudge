@@ -493,4 +493,50 @@ describe("createProvider", () => {
       'unknown provider "gemini"',
     );
   });
+
+  it("passes --effort to the anthropic provider, and refuses it elsewhere", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "placeholder");
+    expect(
+      createProvider("anthropic", "claude-haiku-5-5", { effort: "high" })
+        .modelSettings,
+    ).toEqual({ effort: "high" });
+    expect(
+      createProvider("anthropic", undefined).modelSettings,
+    ).toBeUndefined();
+    expect(() =>
+      createProvider("anthropic", undefined, { effort: "extreme" }),
+    ).toThrow(/effort must be one of low, medium, high, xhigh, max/);
+    expect(() =>
+      createProvider("ollama", "some-local-model", { effort: "high" }),
+    ).toThrow("--effort is only supported by the anthropic provider");
+  });
+});
+
+describe("calibrate --effort", () => {
+  it("hands the effort to the provider, shows it in the plan and records it", async () => {
+    const flags: unknown[] = [];
+    const code = await runCli(
+      ["calibrate", "--provider", "anthropic", "--effort", "high"],
+      env({
+        createProvider: (_name, _model, options) => {
+          flags.push(options);
+          return new FakeProvider(
+            { score: 0.9, reasoning: "scripted" },
+            { modelSettings: { effort: options?.effort ?? "" } },
+          );
+        },
+      }),
+    );
+
+    expect(code).toBe(0);
+    expect(flags).toEqual([{ effort: "high" }]);
+    expect(out.join("")).toContain("judge:    fake / fake-judge (effort high)");
+    expect(questions[0]).toContain("to fake / fake-judge (effort high)?");
+    const written = JSON.parse(readFileSync(outFile(), "utf8")) as {
+      matchers: Record<string, { judge: { modelSettings?: unknown } }>;
+    };
+    expect(written.matchers.toNotInventFactsFrom?.judge.modelSettings).toEqual({
+      effort: "high",
+    });
+  });
 });

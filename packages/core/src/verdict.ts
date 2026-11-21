@@ -1,6 +1,7 @@
 import type { CalibrationVerdict } from "./calibration/rules";
 import { TrustjudgeUsageError } from "./errors";
 import type { JudgeRequest } from "./judge/provider";
+import type { ModelSettings } from "./judge/settings";
 
 /** What the check concluded about the output. */
 export type VerdictStatus = "pass" | "fail" | "inconclusive";
@@ -17,6 +18,8 @@ export type VerdictStage = "precheck" | "deterministic" | "judge";
 export interface JudgeDetails {
   provider: string;
   model: string;
+  /** Provider settings such as effort. Absent means the model defaults. */
+  modelSettings?: ModelSettings;
   promptId: string;
   promptVersion: string;
   durationMs: number;

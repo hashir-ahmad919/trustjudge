@@ -15,7 +15,11 @@ import {
 } from "../calibration/golden";
 import { TrustjudgeUsageError } from "../errors";
 import type { JudgeProvider } from "../judge/provider";
-import { AnthropicProvider } from "../judge/providers/anthropic";
+import {
+  AnthropicProvider,
+  type AnthropicEffort,
+} from "../judge/providers/anthropic";
+import { judgeLabel } from "../judge/settings";
 import { OllamaProvider } from "../judge/providers/ollama";
 import { OpenAIProvider } from "../judge/providers/openai";
 import { renderReport } from "../calibration/report";
@@ -29,7 +33,11 @@ export interface CliEnvironment {
   /** Whether stderr is a terminal (progress is only shown there). */
   isTTY?: boolean;
   /** Overridden in tests with a fake judge. */
-  createProvider?: (name: string, model: string | undefined) => JudgeProvider;
+  createProvider?: (
+    name: string,
+    model: string | undefined,
+    options?: ProviderFlags,
+  ) => JudgeProvider;
   /**
    * Ask the person at the terminal a yes/no question. Absent when nobody can
    * answer (CI, piped input); then the run needs --yes.
@@ -52,6 +60,9 @@ Options:
   --provider <name>    anthropic, openai or ollama (required)
   --model <id>         judge model (required for openai and ollama;
                        anthropic defaults to claude-sonnet-5-5)
+  --effort <level>     anthropic only: low, medium, high, xhigh or max
+                       (default: the model's own). Use the same effort as
+                       your tests: it is part of the judge fingerprint
   --golden <path>      a .jsonl file or a folder of them (default: golden)
   --runs <n>           judge calls per case, to measure consistency
                        (default: 3; at least 2 are needed for a verdict)
@@ -125,6 +136,7 @@ async function calibrateCommand(
     options: {
       provider: { type: "string" },
       model: { type: "string" },
+      effort: { type: "string" },
       golden: { type: "string", default: "golden" },
       runs: { type: "string", default: "3" },
       threshold: { type: "string", default: "0.7" },
@@ -207,7 +219,13 @@ async function calibrateCommand(
   const provider = (env.createProvider ?? createProvider)(
     values.provider,
     values.model,
+    { effort: values.effort },
   );
+  const judge = judgeLabel({
+    provider: provider.name,
+    model: provider.model,
+    modelSettings: provider.modelSettings,
+  });
   // An explicit bare file name goes in runs/; the default stays where the
   // stale-calibration check looks for it.
   const outPath = resolve(
@@ -232,7 +250,7 @@ async function calibrateCommand(
   env.stdout(
     [
       "Calibration plan",
-      `  judge:    ${provider.name} / ${provider.model}`,
+      `  judge:    ${judge}`,
       `  matchers: ${matchers.join(", ")}`,
       `  cases:    ${caseLine}`,
       `  calls:    ${cases.length} cases x ${runs} run${runs === 1 ? "" : "s"} = ${calls} judge call${calls === 1 ? "" : "s"}${pairwiseNote}`,
@@ -249,7 +267,7 @@ async function calibrateCommand(
       );
     }
     const go = await env.confirm(
-      `Make ${calls} judge call${calls === 1 ? "" : "s"} to ${provider.name} / ${provider.model}? [y/N] `,
+      `Make ${calls} judge call${calls === 1 ? "" : "s"} to ${judge}? [y/N] `,
     );
     if (!go) {
       env.stderr("Cancelled. No judge calls were made.\n");
@@ -343,14 +361,28 @@ function reportCommand(argv: readonly string[], env: CliEnvironment): number {
   return 0;
 }
 
+/** Provider flags beyond --provider and --model. */
+export interface ProviderFlags {
+  effort?: string | undefined;
+}
+
 /** The built-in providers, by CLI name. */
 export function createProvider(
   name: string,
   model: string | undefined,
+  { effort }: ProviderFlags = {},
 ): JudgeProvider {
+  if (effort !== undefined && name !== "anthropic") {
+    throw new TrustjudgeUsageError(
+      `--effort is only supported by the anthropic provider`,
+    );
+  }
   switch (name) {
     case "anthropic":
-      return new AnthropicProvider(model ? { model } : {});
+      return new AnthropicProvider({
+        ...(model && { model }),
+        ...(effort !== undefined && { effort: effort as AnthropicEffort }),
+      });
     case "openai":
     case "ollama":
       if (!model) {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { TrustjudgeUsageError } from "../errors";
 import type { JudgeProvider } from "../judge/provider";
 import { runJudge, type JudgeOutcome } from "../judge/run";
+import { settingsEntries, type ModelSettings } from "../judge/settings";
 import { DEFAULT_JUDGE_OPTIONS } from "../options";
 import {
   CALIBRATED_MATCHERS,
@@ -104,6 +105,8 @@ export interface MatcherCalibration {
     model: string;
     promptId: string;
     promptVersion: string;
+    /** Provider settings such as effort. Absent means the model defaults. */
+    modelSettings?: ModelSettings;
   };
   settings: { runs: number; threshold: number; timeoutMs: number };
   golden: { cases: number; pass: number; fail: number; sha256: string };
@@ -400,6 +403,7 @@ function summarise(
       rubricId,
       rubric,
       locale,
+      modelSettings: provider.modelSettings,
     }),
     calibratedAt,
     judge: {
@@ -407,6 +411,9 @@ function summarise(
       model: provider.model,
       promptId: prompt.id,
       promptVersion: prompt.version,
+      ...(settingsEntries(provider.modelSettings).length > 0 && {
+        modelSettings: provider.modelSettings,
+      }),
     },
     settings: {
       runs: settings.runs,

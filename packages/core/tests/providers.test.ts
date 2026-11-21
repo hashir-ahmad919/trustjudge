@@ -95,6 +95,50 @@ describe("AnthropicProvider", () => {
     expect(calls[0]?.body).not.toHaveProperty("fallbacks");
   });
 
+  it("sends no effort by default, so the model uses its own", async () => {
+    const { fetch, calls } = fakeFetch(
+      anthropicReply([{ type: "text", text: verdictJson }]),
+    );
+    const provider = new AnthropicProvider({ apiKey: "k", fetch });
+    await provider.complete(request, { signal });
+
+    expect(calls[0]?.body.output_config).not.toHaveProperty("effort");
+    expect(calls[0]?.body).not.toHaveProperty("thinking");
+    expect(provider.modelSettings).toBeUndefined();
+  });
+
+  it("sends an effort when set, and reports it as a model setting", async () => {
+    const { fetch, calls } = fakeFetch(
+      anthropicReply([{ type: "text", text: verdictJson }]),
+    );
+    const provider = new AnthropicProvider({
+      apiKey: "k",
+      effort: "high",
+      fetch,
+    });
+    await provider.complete(request, { signal });
+
+    expect(calls[0]?.body.output_config).toEqual({
+      format: { type: "json_schema", schema: JUDGE_REPLY_SCHEMA },
+      effort: "high",
+    });
+    expect(provider.modelSettings).toEqual({ effort: "high" });
+  });
+
+  it("rejects an effort level the API does not have", () => {
+    expect(
+      () =>
+        new AnthropicProvider({
+          apiKey: "k",
+          effort: "extreme" as unknown as "high",
+        }),
+    ).toThrow(
+      new TrustjudgeUsageError(
+        'AnthropicProvider: effort must be one of low, medium, high, xhigh, max, got "extreme"',
+      ),
+    );
+  });
+
   it("uses a custom model and base URL", async () => {
     const { fetch, calls } = fakeFetch(
       anthropicReply([{ type: "text", text: verdictJson }]),

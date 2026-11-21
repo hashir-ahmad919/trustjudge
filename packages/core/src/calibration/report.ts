@@ -1,3 +1,4 @@
+import { judgeLabel } from "../judge/settings";
 import type { CaseResult, MatcherCalibration } from "./calibrate";
 import type { CalibrationFile } from "./file";
 import { CALIBRATED_MATCHERS } from "./golden";
@@ -81,7 +82,7 @@ function overview(matchers: MatcherCalibration[]): string {
       return `<tr>
   <th scope="row"><a href="#${anchor(keyOf(m))}">${esc(m.matcher)}</a>${rubricTag(m)}</th>
   <td>${badge(m.verdict)}</td>
-  <td class="col-extra">${esc(m.judge.provider)} / ${esc(m.judge.model)}</td>
+  <td class="col-extra">${esc(judgeLabel(m.judge))}</td>
   <td class="num">${m.golden.cases} <span class="dim">(${m.golden.pass} pass, ${m.golden.fail} fail)</span></td>
   <td class="num">${kappa(s.kappa)}</td>
   <td class="num">${rate(s.flipRate)}</td>
@@ -136,7 +137,7 @@ function matcherSection(m: MatcherCalibration): string {
   ${verdictCard(m)}
   <ul class="reasons">${m.verdictReasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
   <dl class="facts">
-    <div><dt>Judge</dt><dd>${esc(m.judge.provider)} / ${esc(m.judge.model)}</dd></div>
+    <div><dt>Judge</dt><dd>${esc(judgeLabel(m.judge))}</dd></div>
     ${m.locale === undefined ? "" : `<div><dt>Locale</dt><dd>${esc(m.locale)}</dd></div>`}
     ${m.rubric === undefined ? "" : `<div class="wide"><dt>Rubric</dt><dd>${esc(m.rubric)}</dd></div>`}
     <div><dt>Prompt</dt><dd>${esc(m.judge.promptId)} v${esc(m.judge.promptVersion)}</dd></div>

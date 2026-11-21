@@ -274,4 +274,62 @@ describe("judgeHash", () => {
   ])("changes when the %s changes", (field, value) => {
     expect(judgeHash({ ...parts, [field]: value })).not.toBe(judgeHash(parts));
   });
+
+  // Recorded before model settings existed. If these change, every existing
+  // calibration file (including the TRUSTED claude-haiku-5-5 one) goes stale.
+  it.each([
+    [
+      {
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        matcher: "toNotInventFactsFrom",
+        promptId: "no-invented-facts",
+        promptVersion: "2",
+      },
+      "sha256:812817bb938158d3452ad71bcf6ce411e239879d2409804704a284354d2a0eac",
+    ],
+    [
+      {
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        matcher: "toSatisfyRubric",
+        promptId: "rubric",
+        promptVersion: "2",
+        rubricId: "no-doses",
+        rubric: "never gives doses",
+      },
+      "sha256:15e65ca122670678090e020a6f21cad12c9c5fb4b8061060330ec2c6562c7804",
+    ],
+    [
+      {
+        provider: "anthropic",
+        model: "claude-haiku-5-5",
+        matcher: "toMatchLocale",
+        promptId: "locale",
+        promptVersion: "1",
+        locale: "en-GB",
+      },
+      "sha256:95f8ea23200deb59db6fbc39ab2e915dd09fef2e3cecdd5f872bf7c989692ed0",
+    ],
+  ])(
+    "keeps the hash it had before model settings existed (%#)",
+    (judge, hash) => {
+      expect(judgeHash(judge)).toBe(hash);
+      expect(judgeHash({ ...judge, modelSettings: {} })).toBe(hash);
+      expect(judgeHash({ ...judge, modelSettings: undefined })).toBe(hash);
+    },
+  );
+
+  it("changes when a model setting such as effort is set or changed", () => {
+    const high = judgeHash({ ...parts, modelSettings: { effort: "high" } });
+    const low = judgeHash({ ...parts, modelSettings: { effort: "low" } });
+    expect(high).not.toBe(judgeHash(parts));
+    expect(low).not.toBe(high);
+  });
+
+  it("does not depend on the order of model settings", () => {
+    expect(
+      judgeHash({ ...parts, modelSettings: { effort: "high", x: 1 } }),
+    ).toBe(judgeHash({ ...parts, modelSettings: { x: 1, effort: "high" } }));
+  });
 });

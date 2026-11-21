@@ -23,9 +23,12 @@ export {
 } from "./matchers/toBeWithinLengthOf";
 
 export type { JudgeProvider, JudgeRequest } from "./judge/provider";
+export type { ModelSettings } from "./judge/settings";
 export { FakeProvider, type FakeReply } from "./judge/providers/fake";
 export {
+  ANTHROPIC_EFFORTS,
   AnthropicProvider,
+  type AnthropicEffort,
   type AnthropicProviderOptions,
 } from "./judge/providers/anthropic";
 export {

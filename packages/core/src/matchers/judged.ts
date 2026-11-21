@@ -2,6 +2,8 @@ import { calibrationKey } from "../calibration/golden";
 import { checkCalibration } from "../calibration/staleness";
 import { TrustjudgeCalibrationError } from "../errors";
 import type { PromptTemplate } from "../judge/prompts/shared";
+import type { JudgeProvider } from "../judge/provider";
+import { settingsEntries, type ModelSettings } from "../judge/settings";
 import { roundScore } from "../judge/parse";
 import { runJudge, type JudgeOutcome } from "../judge/run";
 import { decideVote, votesDisagree } from "../judge/vote";
@@ -15,6 +17,15 @@ import {
   type VerdictStatus,
 } from "../verdict";
 import { warn, warnOnce } from "./warnings";
+
+/** `{ modelSettings }` for a verdict's judge details, or nothing when unset. */
+export function modelSettingsOf(provider: JudgeProvider): {
+  modelSettings?: ModelSettings;
+} {
+  return settingsEntries(provider.modelSettings).length > 0
+    ? { modelSettings: provider.modelSettings }
+    : {};
+}
 
 /** Matchers whose judge is a free-text rubric, calibrated per rubric id. */
 const RUBRIC_MATCHERS = new Set(["toSatisfyRubric", "toBeImprovementOf"]);
@@ -90,6 +101,7 @@ export async function askJudge<Input>(
   const judgeBase = {
     provider: opts.provider.name,
     model: opts.provider.model,
+    ...modelSettingsOf(opts.provider),
     promptId: prompt.id,
     promptVersion: prompt.version,
     request,
@@ -268,6 +280,7 @@ export function noteCalibration<Input>(
       rubricId: rubric?.id,
       rubric: rubric?.text,
       locale: identity?.locale,
+      modelSettings: opts.provider.modelSettings,
     },
     opts.calibration.file,
   );

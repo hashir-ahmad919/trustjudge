@@ -14,6 +14,7 @@ import {
   type Verdict,
 } from "../verdict";
 import {
+  modelSettingsOf,
   noteCalibration,
   type CalibrationIdentity,
   type VerdictBase,
@@ -126,6 +127,7 @@ export async function askJudgePair(
   const judge: JudgeDetails = {
     provider: opts.provider.name,
     model: opts.provider.model,
+    ...modelSettingsOf(opts.provider),
     promptId: improvementPrompt.id,
     promptVersion: improvementPrompt.version,
     durationMs: Math.max(
