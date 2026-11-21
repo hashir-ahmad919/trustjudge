@@ -6,7 +6,7 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
-  target: "node20",
+  target: "node22",
   // dependencies and peerDependencies (@trustjudge/core, @playwright/test) are
   // left as imports automatically, never bundled in.
 });

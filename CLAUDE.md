@@ -43,7 +43,7 @@ Hard rule: **`core` must never import Playwright, WebdriverIO, Vitest or any tes
 - Peer dependencies live on the adapter packages only (e.g. `@playwright/test` >= 1.40 on the Playwright adapter)
 - Build: `tsup`; unit tests: `vitest`; lint: `eslint` + `prettier`
 - Releases: `changesets` (each package versioned independently)
-- Node 20+
+- Node 22+ for the published packages (22.12+ for `@trustjudge/vitest`, as Vitest 5 needs); the repo itself needs 22.18+
 
 ## Repo layout (target)
 

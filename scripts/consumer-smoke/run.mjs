@@ -13,7 +13,7 @@
 //   node scripts/consumer-smoke/run.mjs --keep            keep the throwaway project
 //
 // CI packs once on Node 22 and runs this with --tarballs on every supported
-// Node version, so this file must only use Node built-ins available in Node 20.
+// Node version, so this file must only use Node built-ins available in Node 22.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -43,6 +43,7 @@ const PACKAGES = ["core", "playwright", "vitest"];
 const REQUIRED_FILES = [
   "package.json",
   "LICENSE",
+  "README.md",
   "dist/index.js",
   "dist/index.cjs",
   "dist/index.d.ts",
@@ -52,7 +53,7 @@ const REQUIRED_FILES_EXTRA = { core: ["dist/cli.js"] };
 
 /** Paths that must never be published. */
 const FORBIDDEN_PATHS =
-  /^(src|tests|node_modules|test-results)\/|tsconfig|\.tsbuildinfo$/;
+  /^(src|tests|node_modules|test-results)\/|tsconfig|\.tsbuildinfo$|^dist\/cli\.cjs/;
 
 /** TypeScript installs in the project (npm aliases, see project/package.json). */
 const TYPESCRIPTS = ["typescript-5", "typescript-6", "typescript-latest"];

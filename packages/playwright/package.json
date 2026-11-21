@@ -2,7 +2,27 @@
   "name": "@trustjudge/playwright",
   "version": "0.0.0",
   "description": "Playwright expect() matchers for testing AI-generated text, powered by @trustjudge/core.",
+  "keywords": [
+    "playwright",
+    "llm",
+    "llm-as-a-judge",
+    "ai",
+    "testing",
+    "rewrite",
+    "expect",
+    "matchers"
+  ],
+  "homepage": "https://github.com/hashir-ahmad919/trustjudge#readme",
+  "bugs": {
+    "url": "https://github.com/hashir-ahmad919/trustjudge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hashir-ahmad919/trustjudge.git",
+    "directory": "packages/playwright"
+  },
   "license": "MIT",
+  "author": "Hashir Ahmad Khan",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -24,7 +44,10 @@
     "dist"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",

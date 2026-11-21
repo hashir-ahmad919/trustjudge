@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: pnpm check (Node 22)
+    runs-on: ubuntu-latest
+    # Generous, for a cold Chromium start. The Playwright configs also give
+    # each test 60s when CI is set.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the pnpm version from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      # The repo itself needs Node 22.18+ (see "engines" in package.json).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for the Playwright tests
+        run: pnpm --filter @trustjudge/playwright exec playwright install --with-deps chromium
+
+      - run: pnpm check
+
+      - name: Pack the packages for the consumer smoke test
+        run: pnpm --filter "./packages/*" pack --pack-destination tarballs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tarballs
+          path: tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  consumer-smoke:
+    name: Consumer smoke test (Node ${{ matrix.node }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Report every Node version, not just the first to fail.
+      fail-fast: false
+      matrix:
+        node: ["22", "lts/*"]
+    steps:
+      # Only for scripts/consumer-smoke. The packages come from the tarballs
+      # the check job packed, so no pnpm install is needed here.
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarballs
+          path: tarballs
+
+      - run: node scripts/consumer-smoke/run.mjs --tarballs tarballs

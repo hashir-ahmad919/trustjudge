@@ -94,18 +94,20 @@ An LLM judge can be wrong, and it can be inconsistent. If you do not measure tha
 | TRUSTED           | kappa at least 0.7, flip rate at most 5%, and inconclusive rate at most 5%          |
 | USE WITH CARE     | Anything else                                                                       |
 
-A verdict belongs to one judge setup: provider, model, prompt version and matcher, recorded as a hash. If any of those change, your tests warn that the calibration is stale. "The judge failed to answer" counts against the judge, and it is never counted as a pass anywhere.
+A verdict belongs to one judge setup: provider, model, model settings such as effort, prompt version and matcher, recorded as a hash. If any of those change, your tests warn that the calibration is stale. "The judge failed to answer" counts against the judge, and it is never counted as a pass anywhere.
 
 ## Status: what is calibrated today
 
 This is the honest table. Only one matcher has a real verdict so far.
 
-| Matcher                                                                                        | Status                                                                                   |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `toNotInventFactsFrom`                                                                         | **TRUSTED on claude-haiku-5-5** (30 cases, 3 runs each). Details below.                  |
-| `toPreserveMeaningOf`, `toKeepLanguageOf`, `toMatchTone`, `toMatchLocale`, `toBeImprovementOf` | **Ships uncalibrated.** No golden set is included yet. Write your own and run calibrate. |
-| `toSatisfyRubric`                                                                              | **Ships uncalibrated.** It is calibrated per rubric; example sets are below.             |
-| `toBeWithinLengthOf`                                                                           | Deterministic, no judge, so nothing to calibrate.                                        |
+| Matcher                                                                                        | Status                                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `toNotInventFactsFrom`                                                                         | **TRUSTED on claude-haiku-5-5** (30 cases, 3 runs each). Details below.                                                           |
+| `toPreserveMeaningOf`, `toKeepLanguageOf`, `toMatchTone`, `toMatchLocale`, `toBeImprovementOf` | **Smoke-tested live with claude-haiku-5-5, still uncalibrated.** No golden set is included yet. Write your own and run calibrate. |
+| `toSatisfyRubric`                                                                              | **Smoke-tested live with claude-haiku-5-5, still uncalibrated.** It is calibrated per rubric; example sets are below.             |
+| `toBeWithinLengthOf`                                                                           | Deterministic, no judge, so nothing to calibrate.                                                                                 |
+
+"Smoke-tested live" means [`pnpm live:matchers`](scripts/live-matchers.mjs) ran one passing and one failing example per matcher against claude-haiku-5-5, and every verdict was right (16 judge calls, 2026-11-21). That shows the matchers work with a real model. It says nothing about how often the judge is right, which only calibration measures.
 
 `toSatisfyRubric` example golden sets: [examples/vet-assistant/golden](examples/vet-assistant/golden) has 3 rubrics with 6 to 8 cases each, which is INSUFFICIENT DATA by design. [golden/exploratory.jsonl](golden/exploratory.jsonl) has one case for a fourth rubric.
 
@@ -224,11 +226,16 @@ import {
 } from "@trustjudge/core";
 
 new AnthropicProvider(); // ANTHROPIC_API_KEY; model defaults to claude-sonnet-5-5
-new OpenAIProvider({ model: "your-model-id" }); // OPENAI_API_KEY
-new OllamaProvider({ model: "your-local-model" }); // local and free; OLLAMA_HOST or 127.0.0.1:11434
+new AnthropicProvider({ model: "claude-haiku-5-5", effort: "high" }); // effort: low to max
+new OpenAIProvider({ model: "your-model-id" }); // experimental; OPENAI_API_KEY
+new OllamaProvider({ model: "your-local-model" }); // experimental; local and free; OLLAMA_HOST or 127.0.0.1:11434
 ```
 
 Every provider asks for structured JSON output, retries rate limits and server errors, and gives up when the matcher's `timeoutMs` runs out (the verdict is then inconclusive, so the test fails). The Anthropic provider never falls back to a different model on a refusal: a calibrated judge must always be the same model.
+
+**`effort`** (Anthropic only) sets how much the model thinks before answering. Leave it unset to use the model's own default, which is what the published calibration used. It is part of the judge's fingerprint, so calibrate with the same effort your tests use (`trustjudge calibrate --effort high`). Setting it explicitly, even to the model's default value, counts as a different judge, because trustjudge cannot know a provider's server-side defaults.
+
+**The OpenAI and Ollama providers are experimental.** They are unit-tested against a fake HTTP layer, but no calibration has been run with them, and their options may change between beta releases. Use the Anthropic provider for anything you want to trust today, or calibrate your own.
 
 ## Calibrating your own judge
 
@@ -308,7 +315,7 @@ One self-contained page (no scripts, no external files, light and dark): a verdi
 
 ### Stale calibration
 
-At test time, every judged matcher compares its judge (provider, model and prompt version) with the calibration file. If the judge has changed since it was calibrated, it prints a one-line warning, once per run:
+At test time, every judged matcher compares its judge (provider, model, model settings such as effort, and prompt version) with the calibration file. If the judge has changed since it was calibrated, it prints a one-line warning, once per run:
 
 ```
 trustjudge: toNotInventFactsFrom: judge changed since last calibration (model was claude-opus-5-5, now claude-sonnet-5-5), rerun `trustjudge calibrate`
@@ -326,7 +333,7 @@ Matcher inputs (the original text, the AI output and your rubric) are **sent to 
 
 ## Development
 
-Requires Node 22.18+ and pnpm. The published packages support Node 20+. The Playwright adapter tests need Chromium: `pnpm --filter @trustjudge/playwright exec playwright install chromium`.
+Requires Node 22.18+ and pnpm. The published packages need Node 22+ (`@trustjudge/vitest` needs 22.12+, as Vitest 5 does). The Playwright adapter tests need Chromium: `pnpm --filter @trustjudge/playwright exec playwright install chromium`.
 
 ```sh
 pnpm install
@@ -334,7 +341,12 @@ pnpm test        # builds, then runs every package's tests and the examples
 pnpm lint        # eslint, including the "core imports no test framework" rule
 pnpm typecheck
 pnpm check       # everything above, plus a Prettier check
+
+pnpm smoke:consumer         # pack the packages and test them in a fresh npm project
+pnpm live:matchers --dry-run  # free; without --dry-run it makes 16 real judge calls
 ```
+
+CI runs `pnpm check` on Node 22, then the consumer smoke test on Node 22 and the latest LTS. Releases use [changesets](https://github.com/changesets/changesets): add one with `pnpm changeset`.
 
 ## How this was built
 
