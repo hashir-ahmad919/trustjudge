@@ -1,0 +1,16 @@
+{
+  "name": "trustjudge-consumer-smoke",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway consumer project. run.mjs copies it outside the repo and adds the packed @trustjudge tarballs as dependencies.",
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@playwright/test": "^1.40.0",
+    "@types/node": "latest",
+    "semver": "^7.7.0",
+    "typescript-5": "npm:typescript@^5.9.0",
+    "typescript-6": "npm:typescript@^6.0.0",
+    "typescript-latest": "npm:typescript@latest",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  // A strict Node consumer. skipLibCheck is off on purpose, so errors inside
+  // our published .d.ts files are reported instead of hidden. DOM is in lib
+  // because Playwright's own types need it (TypeScript includes it by default).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": false,
+    "noEmit": true
+  },
+  "include": ["*.ts", "*.mts", "*.cts", "playwright", "vitest"]
+}

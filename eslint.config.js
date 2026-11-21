@@ -19,6 +19,9 @@ export default defineConfig(
       "**/dist/**",
       "**/test-results/**",
       "**/playwright-report/**",
+      // Imports the packed tarballs, which only exist in the throwaway project
+      // run.mjs creates. tsc checks these files there, against the real install.
+      "scripts/consumer-smoke/project/**",
     ],
   },
   js.configs.recommended,
@@ -35,7 +38,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["**/*.js"],
+    files: ["**/*.{js,mjs,cjs}"],
     extends: [tseslint.configs.disableTypeChecked],
   },
   {

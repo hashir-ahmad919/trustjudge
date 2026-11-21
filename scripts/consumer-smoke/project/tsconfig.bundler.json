@@ -1,0 +1,10 @@
+{
+  // A consumer using a bundler-style setup (Vite and many Playwright projects).
+  // The .cts file is left out: it only makes sense under NodeNext.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["*.ts", "*.mts", "playwright", "vitest"]
+}
