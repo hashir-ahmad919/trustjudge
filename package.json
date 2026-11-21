@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm build && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "smoke:consumer": "node scripts/consumer-smoke/run.mjs",
+    "live:matchers": "pnpm build && node scripts/live-matchers.mjs",
     "trustjudge": "node packages/core/dist/cli.js"
   },
   "devDependencies": {
