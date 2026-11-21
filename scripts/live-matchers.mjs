@@ -10,6 +10,9 @@
 // verdict comes from the judge (precheck failures are covered by the unit
 // tests and cost nothing). The dry run proves this before you spend anything.
 //
+// Cost: the first full live run (2026-11-21) made 16 calls with no retries
+// and used 10,027 input and 1,470 output tokens, about $0.002.
+//
 // Privacy: the example texts below are sent to Anthropic. They are fixtures.
 
 import { existsSync } from "node:fs";
@@ -309,9 +312,13 @@ async function main() {
   const promptChars = rows.reduce((sum, row) => sum + row.promptChars, 0);
   log();
   log(`Judge calls: ${calls} (planned ${planned})`);
-  log(
-    `Prompt text: ${promptChars} characters, roughly ${Math.round(promptChars / 4)} input tokens`,
-  );
+  if (dryRun) {
+    // Billed input is higher than the prompt text alone: the API adds the
+    // JSON output schema to every call (about 330 tokens each in practice).
+    log(
+      `Prompt text: ${promptChars} characters, about ${Math.round(promptChars / 4)} tokens, plus a few hundred per call for the output schema`,
+    );
+  }
   if (meter) {
     await Promise.all(meter.pending);
     const cost =
