@@ -1,6 +1,6 @@
 {
   "name": "@trustjudge/core",
-  "version": "0.0.0",
+  "version": "0.1.0-beta.0",
   "description": "Framework-free matcher logic, prechecks and LLM judge for testing AI-generated text.",
   "keywords": [
     "llm",
