@@ -2,7 +2,7 @@
 
 Playwright and Vitest matchers for testing AI-written text, with a judge you can actually trust.
 
-> **Status:** pre-release. Not on npm yet, and the name `trustjudge` is a working name. APIs may still change.
+> **Status:** beta, published on npm. APIs may still change.
 
 ![The calibration report for toNotInventFactsFrom: verdict TRUSTED, kappa 0.93](docs/images/verdict-trusted.png)
 
@@ -27,19 +27,15 @@ Two things set it apart:
 
 ## Quick start (2 minutes)
 
-The packages are not published yet, so start from a clone. You need Node 22.18+ and pnpm.
+In your Playwright project (Node 22+, `@playwright/test` 1.40+):
 
 ```sh
-git clone <this repo> && cd trustjudge
-pnpm install
-pnpm build
-pnpm --filter @trustjudge/playwright exec playwright install chromium
-pnpm --filter example-web-enhance-demo test
+npm install --save-dev @trustjudge/core@beta @trustjudge/playwright@beta
 ```
 
-That runs a small demo page with an Enhance button, with no API key and no network. It uses a fake judge that always agrees, so it shows the wiring and the free checks, not real judging. Open [examples/web-enhance-demo](examples/web-enhance-demo) to read the specs.
+Install with `@beta` while trustjudge is in beta: a plain install can give you an older beta. For API tests with Vitest, install `@trustjudge/vitest@beta` instead of the Playwright adapter.
 
-In your own Playwright project, once the packages are published, it looks like this:
+Then, in a Playwright test:
 
 ```ts
 import { expect as baseExpect, test } from "@playwright/test";
@@ -66,6 +62,20 @@ test("Enhance keeps the message faithful", async ({ page }) => {
 > **Privacy.** The original text, the AI output and your rubric are **sent to the judge provider** you configure. Use test fixtures, not real user data. For sensitive projects, use a local model through Ollama so nothing leaves your machine.
 
 Cheap checks run first: if the output is empty, too long, or contains an amount that is not in the original, the test fails without calling the judge, so it costs nothing.
+
+### From a clone
+
+To contribute, or to see it run with no API key, start from a clone. You need Node 22.18+ and pnpm.
+
+```sh
+git clone https://github.com/hashir-ahmad919/trustjudge.git && cd trustjudge
+pnpm install
+pnpm build
+pnpm --filter @trustjudge/playwright exec playwright install chromium
+pnpm --filter example-web-enhance-demo test
+```
+
+That runs a small demo page with an Enhance button, with no API key and no network. It uses a fake judge that always agrees, so it shows the wiring and the free checks, not real judging. Open [examples/web-enhance-demo](examples/web-enhance-demo) to read the specs.
 
 ## Testing strategy: two layers
 

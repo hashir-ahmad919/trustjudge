@@ -5,10 +5,10 @@ Playwright `expect()` matchers for testing AI-written text, from [trustjudge](ht
 ## Install
 
 ```sh
-npm install --save-dev @trustjudge/playwright
+npm install --save-dev @trustjudge/core@beta @trustjudge/playwright@beta
 ```
 
-Requires Node 22 or later and `@playwright/test` 1.40 or later.
+Install with `@beta` while trustjudge is in beta: a plain install can give you an older beta. Requires Node 22 or later and `@playwright/test` 1.40 or later.
 
 ## Example
 

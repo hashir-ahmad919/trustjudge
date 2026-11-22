@@ -5,10 +5,10 @@
 ## Install
 
 ```sh
-npm install --save-dev @trustjudge/vitest
+npm install --save-dev @trustjudge/core@beta @trustjudge/vitest@beta
 ```
 
-Requires Node 22.12 or later (Vitest 5 needs it). Types are included for Vitest 5 and later.
+Install with `@beta` while trustjudge is in beta: a plain install can give you an older beta. Requires Node 22.12 or later (Vitest 5 needs it). Types are included for Vitest 5 and later.
 
 ## Example
 

@@ -7,10 +7,10 @@ Most projects install an adapter instead, which brings this package with it: [`@
 ## Install
 
 ```sh
-npm install --save-dev @trustjudge/core
+npm install --save-dev @trustjudge/core@beta
 ```
 
-Requires Node 22 or later.
+Install with `@beta` while trustjudge is in beta: a plain install can give you an older beta. Requires Node 22 or later.
 
 ## Example
 
