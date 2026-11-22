@@ -19,7 +19,9 @@ pnpm labels:merge --dry-run  # checks the filled-in sheet, changes nothing
 pnpm labels:merge            # writes the human and note columns into adversarial.jsonl
 ```
 
-Save the sheet as CSV (UTF-8). Only `human` and `note` are read back: the case texts always come from the JSONL, so a spreadsheet that trims spaces or changes line endings can only cause a warning. If any row has a problem (an unknown id, a label other than pass, fail or empty), nothing is written. Export will not overwrite an existing sheet unless you pass `--force`.
+Save the sheet in any format your spreadsheet offers: CSV, CSV UTF-8, tab-separated Text or Unicode Text. The merge detects the separator and the encoding (UTF-8, UTF-16 or Windows-1252). Excel only saves the worksheet you are on, so type the labels into the `human` and `note` columns of that sheet.
+
+Rows are matched by id, and only `human` and `note` are read back: the case texts always come from the JSONL. So a save that turns emoji into `????` (Excel's plain Text and CSV use Windows-1252) or trims spaces cannot corrupt a case. Nothing is written if any case is missing from the sheet, any row has an unknown or repeated id, or any label is not pass, fail or empty. A row whose text no longer matches its case, beyond what the save explains, gets a warning, because it may mean rows were shuffled. Export will not overwrite an existing sheet unless you pass `--force`.
 
 This folder sits below `golden/` on purpose. `trustjudge calibrate` reads only the top level of `golden/` by default, so these cases never mix into the main calibration (the 30 cases behind the published TRUSTED verdict).
 

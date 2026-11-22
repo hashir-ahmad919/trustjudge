@@ -6,20 +6,23 @@
 //
 // Options: --file <jsonl> (the golden set), --csv <csv> (the sheet).
 //
-// Fill in the sheet in any spreadsheet and save it as CSV (UTF-8). "human" is
-// "pass" or "fail" (the verdict a correct matcher should reach), or empty to
-// leave a case unlabelled. "note" says why.
+// Fill in the sheet in any spreadsheet. "human" is "pass" or "fail" (the
+// verdict a correct matcher should reach), or empty to leave a case
+// unlabelled. "note" says why. Save it however your spreadsheet likes: comma,
+// semicolon or tab separated, in UTF-8, UTF-16 or Windows-1252 (Excel's plain
+// "Text" and "CSV"), which are all detected.
 //
-// Only "human" and "note" are read back. The case texts in the JSONL are never
-// replaced from the sheet, so a spreadsheet that trims spaces or changes line
-// endings cannot corrupt a case: it only causes a warning. Nothing is written
-// if any row has a problem.
+// Rows are matched by id, and only "human" and "note" are read back. The case
+// texts always come from the JSONL, never from the sheet, so a save that turns
+// emoji into "????" or trims spaces cannot corrupt a case. Every case must be
+// in the sheet exactly once, and every row must be a known case: otherwise,
+// or if any label is not pass, fail or empty, nothing is written.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, TextDecoder } from "node:util";
 import { loadCore, log, parsePartlyLabelled } from "./live-shared.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,19 +72,56 @@ function csvLine(fields) {
 }
 
 /**
- * RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines.
- * Accepts a UTF-8 byte order mark, CRLF or LF, and a semicolon delimiter
- * (some spreadsheet locales save CSV with ";").
+ * Read a sheet in whatever encoding a spreadsheet saved it: UTF-8 (with or
+ * without a byte order mark), UTF-16 (Excel's "Unicode Text"), or, when the
+ * bytes are not valid UTF-8, Windows-1252 (Excel's plain "Text" and "CSV").
+ * Windows-1252 cannot hold emoji or most scripts, so it is marked lossy.
  */
-function parseCsv(text) {
+function readSheet(path) {
+  const bytes = readFileSync(path);
+  const decode = (encoding, options) =>
+    new TextDecoder(encoding, options).decode(bytes); // drops a byte order mark
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return { text: decode("utf-16le"), encoding: "UTF-16", lossy: false };
+  }
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return { text: decode("utf-16be"), encoding: "UTF-16", lossy: false };
+  }
+  try {
+    return {
+      text: decode("utf-8", { fatal: true }),
+      encoding: "UTF-8",
+      lossy: false,
+    };
+  } catch {
+    return {
+      text: decode("windows-1252"),
+      encoding: "Windows-1252",
+      lossy: true,
+    };
+  }
+}
+
+const DELIMITER_NAMES = { "\t": "tab", ",": "comma", ";": "semicolon" };
+
+/**
+ * Delimited text as spreadsheets write it (RFC 4180): a field that starts
+ * with a quote may hold delimiters, newlines and doubled quotes (""). The
+ * delimiter is read from the header: tab, then semicolon, then comma.
+ */
+function parseSheet(text) {
   const body = text.startsWith(BOM) ? text.slice(1) : text;
   const firstLine = body.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter =
-    !firstLine.includes(",") && firstLine.includes(";") ? ";" : ",";
+  const delimiter = firstLine.includes("\t")
+    ? "\t"
+    : !firstLine.includes(",") && firstLine.includes(";")
+      ? ";"
+      : ",";
   const rows = [];
   let row = [];
   let field = "";
   let inQuotes = false;
+  let atFieldStart = true;
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
     if (inQuotes) {
@@ -93,11 +133,15 @@ function parseCsv(text) {
       } else {
         field += ch;
       }
-    } else if (ch === '"') {
+    } else if (ch === '"' && atFieldStart) {
+      // Only a quote that opens a field starts a quoted field; elsewhere it
+      // is an ordinary character.
       inQuotes = true;
+      atFieldStart = false;
     } else if (ch === delimiter) {
       row.push(field);
       field = "";
+      atFieldStart = true;
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && body[i + 1] === "\n") {
         i++;
@@ -106,8 +150,10 @@ function parseCsv(text) {
       rows.push(row);
       row = [];
       field = "";
+      atFieldStart = true;
     } else {
       field += ch;
+      atFieldStart = false;
     }
   }
   if (inQuotes) {
@@ -119,7 +165,35 @@ function parseCsv(text) {
     row.push(field);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
+  return {
+    rows: rows.filter((r) => r.some((cell) => cell.trim() !== "")),
+    delimiter,
+  };
+}
+
+// Every character Windows-1252 can hold. Anything else is lost in such a
+// save: Excel writes "?" for each UTF-16 unit, so an emoji becomes "??".
+const CP1252 = new Set(
+  new TextDecoder("windows-1252").decode(
+    Uint8Array.from({ length: 256 }, (_, i) => i),
+  ),
+);
+
+/**
+ * A text reduced to what survives a spreadsheet save, to compare a sheet's
+ * copy with the case: line endings and edge spaces ignored and, for a lossy
+ * encoding, every run of unrepresentable characters or "?" as one "?".
+ */
+function comparable(text, lossy) {
+  const plain = text.replace(/\r\n?/g, "\n").trim();
+  if (!lossy) {
+    return plain;
+  }
+  return plain
+    .split("")
+    .map((unit) => (CP1252.has(unit) ? unit : "?"))
+    .join("")
+    .replace(/\?+/g, "?");
 }
 
 // ---- export ---------------------------------------------------------------
@@ -190,7 +264,16 @@ async function mergeSheet() {
   }
   const records = readRecords();
   const byId = new Map(records.map((r) => [r.id, r]));
-  const rows = parseCsv(readFileSync(csvPath, "utf8"));
+  const sheet = readSheet(csvPath);
+  const { rows, delimiter } = parseSheet(sheet.text);
+  log(
+    `Read ${shown(csvPath)}: ${sheet.encoding}, ${DELIMITER_NAMES[delimiter]} separated, ${Math.max(rows.length - 1, 0)} rows.`,
+  );
+  if (sheet.lossy) {
+    log(
+      "Windows-1252 cannot hold emoji or Japanese, so they appear as ? in this sheet. That is harmless: only human and note are read back.",
+    );
+  }
   const header = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
   const at = (name) => header.indexOf(name);
   for (const name of ["id", "human", "note"]) {
@@ -202,7 +285,7 @@ async function mergeSheet() {
   }
 
   const problems = [];
-  const warnings = [];
+  const misaligned = [];
   const labels = new Map();
   rows.forEach((row, index) => {
     const line = index + 2; // the header is line 1
@@ -229,32 +312,34 @@ async function mergeSheet() {
       );
       return;
     }
-    // The texts are never merged back, but a difference means you labelled
-    // something other than what the judge will see.
-    for (const name of [...TEXT_COLUMNS, ...OPTIONAL_TEXT_COLUMNS]) {
-      const seen = cell(name);
-      if (seen === undefined) {
-        continue;
-      }
-      const real = record[name] ?? "";
-      if (seen.replace(/\r\n/g, "\n") !== real) {
-        warnings.push(
-          `${id}: the sheet's ${name} differs from the case (${seen.length} vs ${real.length} chars); your spreadsheet may have changed it. The case keeps its own text.`,
-        );
-      }
+    // The texts are NEVER taken from the sheet. They are only compared, to
+    // catch a label that sits next to another case's text (rows shuffled in
+    // the spreadsheet). Differences a save explains are ignored.
+    const differs = [...TEXT_COLUMNS, ...OPTIONAL_TEXT_COLUMNS].filter(
+      (name) =>
+        cell(name) !== undefined &&
+        comparable(cell(name), sheet.lossy) !==
+          comparable(record[name] ?? "", sheet.lossy),
+    );
+    if (differs.length > 0) {
+      misaligned.push(`${id} (${differs.join(", ")})`);
     }
     labels.set(id, { human, note: cell("note").trim() });
   });
   for (const record of records) {
     if (!labels.has(record.id)) {
-      warnings.push(
-        `${record.id}: not in the sheet, so it keeps its current label`,
-      );
+      problems.push(`${record.id} is missing from the sheet`);
     }
   }
 
-  for (const warning of warnings) {
-    log(`warning: ${warning}`);
+  if (misaligned.length > 0) {
+    log();
+    log(
+      `warning: ${misaligned.length} row(s) hold text that does not match their case, beyond what the save explains: ${misaligned.join("; ")}.`,
+    );
+    log(
+      "warning: labels are matched by id and the case texts are kept, but check that each of these labels was written against the right case.",
+    );
   }
   if (problems.length > 0) {
     log();
