@@ -8,6 +8,7 @@ import {
   toPreserveMeaningOf,
 } from "../src";
 import { noInventedFactsPrompt } from "../src/judge/prompts/noInventedFacts";
+import { blockText } from "./helpers/blocks";
 
 // Behaviour specific to each rewrite matcher. Shared rules live in judgedMatchers.test.ts.
 
@@ -186,8 +187,8 @@ describe("toNotInventFactsFrom: context", () => {
       context: "The company launched in 2025.",
     });
     const sent = provider.calls[0]!;
-    expect(sent.user).toContain(
-      "<known_context>\nThe company launched in 2025.\n</known_context>",
+    expect(blockText(sent, "known_context")).toBe(
+      "The company launched in 2025.",
     );
     expect(sent.system).toContain("KNOWN CONTEXT is also given");
     expect(formatVerdict(verdict)).toContain(

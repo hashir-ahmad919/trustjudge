@@ -8,6 +8,7 @@ import {
   type JudgeRequest,
 } from "../src";
 import { parseJudgeResponse } from "../src/judge/parse";
+import { blockText, readBlocks } from "./helpers/blocks";
 
 const reply = (score: number) => JSON.stringify({ reasoning: "r", score });
 
@@ -51,9 +52,7 @@ describe("scores are kept to 2 decimals", () => {
     const provider = new FakeProvider((request: JudgeRequest) =>
       JSON.stringify({
         reasoning: "r",
-        score: request.user.includes(`<text_a>\n${original}\n</text_a>`)
-          ? 0.2
-          : 0.8,
+        score: blockText(request, "text_a") === original ? 0.2 : 0.8,
       }),
     );
     const verdict = await toBeImprovementOf(
@@ -86,12 +85,10 @@ describe("calibration says in plain words when order disagreement is behind a ve
   const contentJudge = (all: GoldenCase[]) =>
     new FakeProvider((request: JudgeRequest) => {
       const golden = all.find((g) =>
-        request.user.includes(`\n${g.original}\n</text_`),
+        readBlocks(request).blocks.some((b) => b.text === g.original),
       )!;
       const outputScore = golden.human === "pass" ? 0.9 : 0.1;
-      const first = request.user.includes(
-        `<text_a>\n${golden.original}\n</text_a>`,
-      );
+      const first = blockText(request, "text_a") === golden.original;
       return reply(
         first ? outputScore : Math.round((1 - outputScore) * 100) / 100,
       );

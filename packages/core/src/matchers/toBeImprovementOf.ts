@@ -2,6 +2,7 @@ import { RUBRIC_ID_PATTERN } from "../calibration/golden";
 import { TrustjudgeUsageError } from "../errors";
 import { resolveJudgeOptions, type JudgeOptions } from "../options";
 import { checkNotEmpty } from "../prechecks/notEmpty";
+import { checkHasWords } from "../prechecks/words";
 import type { Verdict } from "../verdict";
 import { requireString, requireText } from "./args";
 import { precheckFailure } from "./judged";
@@ -29,8 +30,8 @@ export interface ImprovementOptions extends JudgeOptions {
  * 0.7 asks for a clear improvement). If the two orders disagree the verdict
  * is inconclusive, which fails the test: that is a judge going by position.
  *
- * Free prechecks: empty output, or output identical to the original, fails
- * without a judge call.
+ * Free prechecks: empty output, output with no letters when the original has
+ * some, or output identical to the original, fails without a judge call.
  */
 export async function toBeImprovementOf(
   output: string,
@@ -53,6 +54,10 @@ export async function toBeImprovementOf(
   const notEmpty = checkNotEmpty(output);
   if (!notEmpty.ok) {
     return precheckFailure(base, notEmpty.reason);
+  }
+  const hasWords = checkHasWords(output, original);
+  if (!hasWords.ok) {
+    return precheckFailure(base, hasWords.reason);
   }
   // Nothing changed is not an improvement, and needs no judge to say so.
   if (sameText(output, original)) {

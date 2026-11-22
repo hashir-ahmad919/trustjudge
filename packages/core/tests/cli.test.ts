@@ -120,7 +120,7 @@ describe("trustjudge calibrate", () => {
       judge: {
         provider: "fake",
         promptId: "no-invented-facts",
-        promptVersion: "2",
+        promptVersion: "3",
       },
       golden: { cases: 27, pass: 12, fail: 15 },
     });

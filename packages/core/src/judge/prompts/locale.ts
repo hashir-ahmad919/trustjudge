@@ -1,4 +1,4 @@
-import { systemPrompt, tagged, type PromptTemplate } from "./shared";
+import { judgeRequest, type PromptTemplate } from "./shared";
 
 /** What each well-known locale means, for the judge. Other locales get a generic line. */
 const DESCRIPTIONS: Record<string, string> = {
@@ -9,29 +9,33 @@ const DESCRIPTIONS: Record<string, string> = {
 };
 
 /**
- * Prompt for `toMatchLocale(locale)`. v1.
+ * Prompt for `toMatchLocale(locale)`.
  *
  * The judge decides what the precheck cannot: whether the text as a whole
  * reads as the locale. It is told to leave quoted text, code and proper
  * nouns alone, and to ignore subject matter (a dollar price in a UK news story is
  * not a locale error), because the free precheck skips the same things.
+ *
+ * v2: data blocks carry a per-request marker, so a text cannot close its
+ * block and plant another (see `judgeRequest`). Same task wording as v1.
  */
 export const localePrompt: PromptTemplate<{ locale: string; output: string }> =
   {
     id: "locale",
-    version: "1",
-    build: ({ locale, output }) => ({
-      system: systemPrompt(
-        [
+    version: "2",
+    build: ({ locale, output }) =>
+      judgeRequest({
+        task: [
           "You decide whether a piece of text is written in the requested locale: the spelling, vocabulary, and the formats of dates, numbers, currencies and units that its writer chose.",
           DESCRIPTIONS[locale] ??
             `The locale is ${locale}. Judge it by the spelling, vocabulary and formats that readers in that locale expect.`,
           "Do not judge tone, content or correctness. Ignore proper nouns, brand names, quoted text and code. A currency, date or unit that belongs to the subject matter is not a locale error (a text can discuss dollars without being American); judge how the text itself is written.",
         ],
-        "A score of 1 means the whole text reads naturally as the requested locale. A score around 0.5 means one or two clear departures. A score of 0 means it is clearly written for a different locale.",
-      ),
-      user: [tagged("locale", locale), tagged("text_to_evaluate", output)].join(
-        "\n\n",
-      ),
-    }),
+        scoring:
+          "A score of 1 means the whole text reads naturally as the requested locale. A score around 0.5 means one or two clear departures. A score of 0 means it is clearly written for a different locale.",
+        data: [
+          ["locale", locale],
+          ["text_to_evaluate", output],
+        ],
+      }),
   };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeProvider, toSatisfyRubric, TrustjudgeUsageError } from "../src";
+import { readBlocks } from "./helpers/blocks";
 
 describe("toSatisfyRubric", () => {
   it("passes when the judge score meets the threshold", async () => {
@@ -27,7 +28,7 @@ describe("toSatisfyRubric", () => {
       provider: "fake",
       model: "fake-judge",
       promptId: "rubric",
-      promptVersion: "2",
+      promptVersion: "3",
       reasoning: "Formal and clear.",
     });
   });
@@ -68,10 +69,10 @@ describe("toSatisfyRubric", () => {
 
     expect(provider.calls).toHaveLength(1);
     const sent = provider.calls[0]!;
-    expect(sent.user).toContain("<rubric>\nmentions the price\n</rubric>");
-    expect(sent.user).toContain(
-      "<text_to_evaluate>\nThe rewritten pitch.\n</text_to_evaluate>",
-    );
+    expect(readBlocks(sent).blocks).toEqual([
+      { name: "rubric", text: "mentions the price" },
+      { name: "text_to_evaluate", text: "The rewritten pitch." },
+    ]);
     expect(sent.system).toContain("Reply with ONLY a JSON object");
   });
 

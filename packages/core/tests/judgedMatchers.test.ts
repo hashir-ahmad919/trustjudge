@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeProvider, TrustjudgeUsageError } from "../src";
+import { readBlocks } from "./helpers/blocks";
 import { JUDGED_MATCHERS, REWRITE } from "./helpers/judgedMatchers";
 
 // Rules every judged matcher must follow. A new matcher only needs adding to
@@ -44,14 +45,12 @@ describe.each(JUDGED_MATCHERS)(
       });
     });
 
-    it("sends its inputs to the judge inside tags", async () => {
+    it("sends its inputs to the judge in marked blocks", async () => {
       const provider = new FakeProvider({ score: 1, reasoning: "ok" });
       await run(REWRITE, { provider });
 
       expect(provider.calls).toHaveLength(1);
-      for (const section of sends) {
-        expect(provider.calls[0]?.user).toContain(section);
-      }
+      expect(readBlocks(provider.calls[0]!).blocks).toEqual(sends(REWRITE));
       expect(provider.calls[0]?.system).toContain(
         "Reply with ONLY a JSON object",
       );

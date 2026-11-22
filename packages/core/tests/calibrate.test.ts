@@ -210,14 +210,14 @@ describe("calibrate", () => {
         provider: "fake",
         model: "fake-judge",
         promptId: "tone",
-        promptVersion: "1",
+        promptVersion: "2",
       },
       hash: judgeHash({
         provider: "fake",
         model: "fake-judge",
         matcher: "toMatchTone",
         promptId: "tone",
-        promptVersion: "1",
+        promptVersion: "2",
       }),
     });
   });

@@ -25,7 +25,7 @@ describe("formatVerdict", () => {
 
     expect(message).toContain("trustjudge toSatisfyRubric: FAIL");
     expect(message).toContain("score:      0.40 (threshold 0.70)");
-    expect(message).toContain("fake / test-model-1, prompt rubric v2");
+    expect(message).toContain("fake / test-model-1, prompt rubric v3");
     expect(message).toContain('reasoning:  "Uses slang throughout."');
     expect(message).toContain('rubric:     "is written formally"');
     expect(message).toContain('output:     "yo this deal slaps"');
@@ -95,7 +95,7 @@ describe("formatVerdict", () => {
     });
     expect(verdict.judge?.modelSettings).toEqual({ effort: "high" });
     expect(formatVerdict(verdict)).toContain(
-      "judge:      fake / fake-judge (effort high), prompt tone v1",
+      "judge:      fake / fake-judge (effort high), prompt tone v2",
     );
   });
 });

@@ -20,6 +20,7 @@ import { matcherSpec } from "../src/calibration/registry";
 import { improvementPrompt } from "../src/judge/prompts/improvement";
 import { renderReport } from "../src/calibration/report";
 import { formatCalibration } from "../src/cli/format";
+import { blockText } from "./helpers/blocks";
 
 const original = "pls send the invoice asap";
 const rewrite = "Could you please send the invoice as soon as possible?";
@@ -27,7 +28,7 @@ const rubric = "is more polite and professional";
 
 /** Is the original shown first (as text A) in this request? */
 const originalFirst = (request: JudgeRequest, text = original) =>
-  request.user.includes(`<text_a>\n${text}\n</text_a>`);
+  blockText(request, "text_a") === text;
 
 /**
  * A judge whose answers depend on reading order. `honest(n)` thinks the
@@ -81,12 +82,12 @@ describe("toBeImprovementOf", () => {
     await ask(provider);
     const [first, second] = provider.calls;
 
-    expect(first?.user).toContain(`<text_a>\n${original}\n</text_a>`);
-    expect(first?.user).toContain(`<text_b>\n${rewrite}\n</text_b>`);
-    expect(second?.user).toContain(`<text_a>\n${rewrite}\n</text_a>`);
-    expect(second?.user).toContain(`<text_b>\n${original}\n</text_b>`);
+    expect(blockText(first!, "text_a")).toBe(original);
+    expect(blockText(first!, "text_b")).toBe(rewrite);
+    expect(blockText(second!, "text_a")).toBe(rewrite);
+    expect(blockText(second!, "text_b")).toBe(original);
     for (const call of [first, second]) {
-      expect(call?.user).toContain(`<rubric>\n${rubric}\n</rubric>`);
+      expect(blockText(call!, "rubric")).toBe(rubric);
       expect(call?.system).toContain("Ignore which text comes first");
     }
     expect([first, second]).toEqual([
@@ -318,7 +319,7 @@ describe("toBeImprovementOf: the stale-calibration check is per rubric id", () =
       model: "fake-judge",
       matcher: "toBeImprovementOf",
       promptId: "improvement",
-      promptVersion: "1",
+      promptVersion: "2",
     };
     writeFileSync(
       file,

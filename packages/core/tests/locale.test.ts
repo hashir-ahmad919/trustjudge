@@ -16,6 +16,7 @@ import {
 import { renderReport } from "../src/calibration/report";
 import { localePrompt } from "../src/judge/prompts/locale";
 import { findLocaleMarkers, normalizeLocale } from "../src/prechecks/locale";
+import { blockText } from "./helpers/blocks";
 
 const texts = (check: ReturnType<typeof findLocaleMarkers>) =>
   check.hits.map((hit) => [hit.text, hit.severity]);
@@ -290,7 +291,7 @@ describe("toMatchLocale", () => {
       provider,
     });
     expect(verdict.locale).toBe("en-GB");
-    expect(provider.calls[0]?.user).toContain("<locale>\nen-GB\n</locale>");
+    expect(blockText(provider.calls[0]!, "locale")).toBe("en-GB");
     expect(formatVerdict(verdict)).toContain("locale:     en-GB");
   });
 
@@ -407,8 +408,8 @@ describe("toMatchLocale: golden cases and calibration, per locale", () => {
     const judge = new FakeProvider((request: JudgeRequest) => {
       const golden = all.find(
         (g) =>
-          request.user.includes(`\n${g.output}\n`) &&
-          request.user.includes(`<locale>\n${g.locale}`),
+          blockText(request, "text_to_evaluate") === g.output &&
+          blockText(request, "locale") === g.locale,
       )!;
       return JSON.stringify({
         reasoning: "x",
@@ -473,7 +474,7 @@ describe("toMatchLocale: the stale-calibration check is per locale", () => {
       model: "fake-judge",
       matcher: "toMatchLocale",
       promptId: "locale",
-      promptVersion: "1",
+      promptVersion: "2",
     };
     writeFileSync(
       file,

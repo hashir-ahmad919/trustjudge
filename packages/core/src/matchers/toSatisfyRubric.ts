@@ -3,6 +3,7 @@ import { RUBRIC_ID_PATTERN } from "../calibration/golden";
 import { rubricPrompt } from "../judge/prompts/rubric";
 import { resolveJudgeOptions, type JudgeOptions } from "../options";
 import { checkNotEmpty } from "../prechecks/notEmpty";
+import { checkHasWords } from "../prechecks/words";
 import type { Verdict } from "../verdict";
 import { requireString, requireText } from "./args";
 import { askJudge, precheckFailure } from "./judged";
@@ -58,6 +59,14 @@ export async function toSatisfyRubric(
   const notEmpty = checkNotEmpty(output);
   if (!notEmpty.ok) {
     return precheckFailure(base, notEmpty.reason);
+  }
+  // Only with an original: without one, a rubric such as "is a price in
+  // pounds" can fairly be met by "£12.50", which has no letters.
+  if (original !== undefined) {
+    const hasWords = checkHasWords(output, original);
+    if (!hasWords.ok) {
+      return precheckFailure(base, hasWords.reason);
+    }
   }
 
   return askJudge(

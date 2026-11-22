@@ -60,7 +60,7 @@ function writeCalibration(
     provider: "fake",
     model: "fake-judge",
     promptId: "rubric",
-    promptVersion: "2",
+    promptVersion: "3",
     ...parts,
   };
   const { rubric = "is polite", ...judgeParts } =
@@ -150,7 +150,7 @@ describe("calibration check at test time", () => {
     const verdict = await check({ file: file() });
     expect(verdict.judge?.calibration).toMatchObject({
       status: "stale",
-      detail: "prompt was rubric v1, now rubric v2",
+      detail: "prompt was rubric v1, now rubric v3",
     });
   });
 
@@ -230,7 +230,7 @@ describe("calibration check at test time", () => {
     });
   });
 
-  it("makes a calibration from before prompt v2 of toNotInventFactsFrom stale", async () => {
+  it("makes a calibration from an older prompt of toNotInventFactsFrom stale", async () => {
     const was = {
       provider: "fake",
       model: "fake-judge",
@@ -263,7 +263,7 @@ describe("calibration check at test time", () => {
     );
     expect(verdict.judge?.calibration).toMatchObject({
       status: "stale",
-      detail: "prompt was no-invented-facts v1, now no-invented-facts v2",
+      detail: "prompt was no-invented-facts v1, now no-invented-facts v3",
     });
     expect(verdict.warnings?.[0]).toContain("rerun `trustjudge calibrate`");
   });

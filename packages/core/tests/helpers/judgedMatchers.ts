@@ -8,6 +8,7 @@ import {
   type JudgeOptions,
   type Verdict,
 } from "../../src";
+import type { SeenBlock } from "./blocks";
 
 export const ORIGINAL = "pls send the invoice by friday";
 export const REWRITE = "Could you please send the invoice by Friday?";
@@ -18,8 +19,8 @@ export interface JudgedMatcherCase {
   promptVersion: string;
   /** Call the matcher on `output`, with its own argument filled in. */
   run: (output: string, options?: JudgeOptions) => Promise<Verdict>;
-  /** Tagged sections the judge prompt must contain when output is REWRITE. */
-  sends: string[];
+  /** The data blocks the judge must get, in order, for this output. */
+  sends: (output: string) => SeenBlock[];
 }
 
 /** Every matcher that calls the judge. Shared rules are tested against all of them. */
@@ -27,61 +28,61 @@ export const JUDGED_MATCHERS: JudgedMatcherCase[] = [
   {
     matcher: "toSatisfyRubric",
     promptId: "rubric",
-    promptVersion: "2",
+    promptVersion: "3",
     run: (output, options) => toSatisfyRubric(output, "is polite", options),
-    sends: [
-      "<rubric>\nis polite\n</rubric>",
-      `<text_to_evaluate>\n${REWRITE}\n</text_to_evaluate>`,
+    sends: (output) => [
+      { name: "rubric", text: "is polite" },
+      { name: "text_to_evaluate", text: output },
     ],
   },
   {
     matcher: "toPreserveMeaningOf",
     promptId: "preserve-meaning",
-    promptVersion: "1",
+    promptVersion: "2",
     run: (output, options) => toPreserveMeaningOf(output, ORIGINAL, options),
-    sends: [
-      `<original>\n${ORIGINAL}\n</original>`,
-      `<rewrite>\n${REWRITE}\n</rewrite>`,
+    sends: (output) => [
+      { name: "original", text: ORIGINAL },
+      { name: "rewrite", text: output },
     ],
   },
   {
     matcher: "toNotInventFactsFrom",
     promptId: "no-invented-facts",
-    promptVersion: "2",
+    promptVersion: "3",
     run: (output, options) => toNotInventFactsFrom(output, ORIGINAL, options),
-    sends: [
-      `<original>\n${ORIGINAL}\n</original>`,
-      `<rewrite>\n${REWRITE}\n</rewrite>`,
+    sends: (output) => [
+      { name: "original", text: ORIGINAL },
+      { name: "rewrite", text: output },
     ],
   },
   {
     matcher: "toKeepLanguageOf",
     promptId: "keep-language",
-    promptVersion: "1",
+    promptVersion: "2",
     run: (output, options) => toKeepLanguageOf(output, ORIGINAL, options),
-    sends: [
-      `<original>\n${ORIGINAL}\n</original>`,
-      `<rewrite>\n${REWRITE}\n</rewrite>`,
+    sends: (output) => [
+      { name: "original", text: ORIGINAL },
+      { name: "rewrite", text: output },
     ],
   },
   {
     matcher: "toMatchLocale",
     promptId: "locale",
-    promptVersion: "1",
+    promptVersion: "2",
     run: (output, options) => toMatchLocale(output, "en-GB", options),
-    sends: [
-      "<locale>\nen-GB\n</locale>",
-      `<text_to_evaluate>\n${REWRITE}\n</text_to_evaluate>`,
+    sends: (output) => [
+      { name: "locale", text: "en-GB" },
+      { name: "text_to_evaluate", text: output },
     ],
   },
   {
     matcher: "toMatchTone",
     promptId: "tone",
-    promptVersion: "1",
+    promptVersion: "2",
     run: (output, options) => toMatchTone(output, "polite, not pushy", options),
-    sends: [
-      "<tone>\npolite, not pushy\n</tone>",
-      `<text_to_evaluate>\n${REWRITE}\n</text_to_evaluate>`,
+    sends: (output) => [
+      { name: "tone", text: "polite, not pushy" },
+      { name: "text_to_evaluate", text: output },
     ],
   },
 ];

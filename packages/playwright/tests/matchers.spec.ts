@@ -2,6 +2,12 @@ import { expect as baseExpect, test } from "@playwright/test";
 import { FakeProvider } from "@trustjudge/core";
 import { createTrustjudgeMatchers } from "../src/index";
 
+/** The text of one data block in a judge request. Block tags end in a per-request marker. */
+const block = (user: string, name: string) =>
+  new RegExp(`<${name}-([0-9a-f]{8})>\\n([\\s\\S]*?)\\n</${name}-\\1>`).exec(
+    user,
+  )?.[2];
+
 // These specs use plain strings, so no browser is launched.
 
 const agreeingJudge = new FakeProvider({
@@ -50,7 +56,7 @@ test.describe("toSatisfyRubric", () => {
     );
     baseExpect(error.message).toContain("trustjudge toSatisfyRubric: FAIL");
     baseExpect(error.message).toContain("score:      0.20 (threshold 0.70)");
-    baseExpect(error.message).toContain("fake / fake-judge, prompt rubric v2");
+    baseExpect(error.message).toContain("fake / fake-judge, prompt rubric v3");
     baseExpect(error.message).toContain('"Full of slang."');
     baseExpect(error.message).toContain('"yo this deal slaps"');
   });
@@ -136,9 +142,7 @@ test.describe("toBeImprovementOf", () => {
     new FakeProvider((request) =>
       JSON.stringify({
         reasoning: "ok",
-        score: request.user.includes(`<text_a>\n${original}\n</text_a>`)
-          ? 0.9
-          : 0.1,
+        score: block(request.user, "text_a") === original ? 0.9 : 0.1,
       }),
     );
 
@@ -238,8 +242,8 @@ test.describe("samples and warnings", () => {
       "only mentions suppliers listed in the original",
       { provider: judge, original: "Suppliers: Mossgate Mills" },
     );
-    baseExpect(judge.calls[0]?.user).toContain(
-      "<original>\nSuppliers: Mossgate Mills\n</original>",
+    baseExpect(block(judge.calls[0]!.user, "original")).toBe(
+      "Suppliers: Mossgate Mills",
     );
   });
 });

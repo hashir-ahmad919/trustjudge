@@ -2,6 +2,12 @@ import { expect as baseExpect, test } from "@playwright/test";
 import { FakeProvider } from "@trustjudge/core";
 import { createTrustjudgeMatchers } from "../src/index";
 
+/** The text of one data block in a judge request. Block tags end in a per-request marker. */
+const block = (user: string, name: string) =>
+  new RegExp(`<${name}-([0-9a-f]{8})>\\n([\\s\\S]*?)\\n</${name}-\\1>`).exec(
+    user,
+  )?.[2];
+
 // These specs use a real browser page (no server: the HTML is set inline).
 
 const judge = new FakeProvider({ score: 0.9, reasoning: "Faithful." });
@@ -49,9 +55,7 @@ test.describe("Locator support", () => {
     const contentJudge = new FakeProvider((request) =>
       JSON.stringify({
         reasoning: "ok",
-        score: request.user.includes(`<text_a>\n${before}\n</text_a>`)
-          ? 0.9
-          : 0.1,
+        score: block(request.user, "text_a") === before ? 0.9 : 0.1,
       }),
     );
     await expect(page.locator("textarea")).toBeImprovementOf(

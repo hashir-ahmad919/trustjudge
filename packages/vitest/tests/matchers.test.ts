@@ -2,6 +2,12 @@ import { FakeProvider } from "@trustjudge/core";
 import { describe, expect, it, vi } from "vitest";
 import { createTrustjudgeMatchers } from "../src/index";
 
+/** The text of one data block in a judge request. Block tags end in a per-request marker. */
+const block = (user: string, name: string) =>
+  new RegExp(`<${name}-([0-9a-f]{8})>\\n([\\s\\S]*?)\\n</${name}-\\1>`).exec(
+    user,
+  )?.[2];
+
 const judge = new FakeProvider({ score: 0.9, reasoning: "Faithful." });
 expect.extend(createTrustjudgeMatchers({ provider: judge }));
 
@@ -80,9 +86,7 @@ describe("toBeImprovementOf", () => {
     const contentJudge = new FakeProvider((request) =>
       JSON.stringify({
         reasoning: "ok",
-        score: request.user.includes(`<text_a>\n${before}\n</text_a>`)
-          ? 0.9
-          : 0.1,
+        score: block(request.user, "text_a") === before ? 0.9 : 0.1,
       }),
     );
     await expect(after).toBeImprovementOf(before, "is more polite", {
@@ -149,9 +153,7 @@ describe("samples and warnings", () => {
       "only mentions suppliers listed in the original",
       { provider: judge, original: "Suppliers: Mossgate Mills" },
     );
-    expect(judge.calls[0]?.user).toContain(
-      "<original>\nSuppliers: Mossgate Mills\n</original>",
-    );
+    expect(block(judge.calls[0]!.user, "original")).toBe("Suppliers: Mossgate Mills");
   });
 });
 

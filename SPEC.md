@@ -39,13 +39,13 @@ Rewrite matchers take the user's original text as the first argument.
 
 | Matcher | Checks | Deterministic pre-check |
 |---|---|---|
-| `toPreserveMeaningOf(original)` | Rewrite says the same thing; nothing important dropped | Output not empty |
+| `toPreserveMeaningOf(original)` | Rewrite says the same thing; nothing important dropped | Output not empty; has letters if the original does |
 | `toNotInventFactsFrom(original)` | No new names, numbers, dates, amounts, claims or promises | Any number, currency amount, date or capitalised proper noun in output but not in input fails immediately |
 | `toKeepLanguageOf(original)` | Same language as input (no surprise English rewrite of a French pitch) | Script detection |
 | `toMatchTone(tone)` | e.g. "professional, confident, not salesy" | none |
 | `toBeWithinLengthOf(original, { minRatio, maxRatio, maxChars })` | Length bounds | Fully deterministic, no judge |
 | `toBeImprovementOf(original, rubric)` | Pairwise: is output better than input on the rubric | Judge runs twice with A/B order swapped; disagreement = inconclusive |
-| `toSatisfyRubric(rubric)` | Generic escape hatch (not `toSatisfy`: Vitest already has a built-in `toSatisfy(predicate)`) | none |
+| `toSatisfyRubric(rubric)` | Generic escape hatch (not `toSatisfy`: Vitest already has a built-in `toSatisfy(predicate)`) | Output not empty; with an original, has letters if the original does |
 
 Shared options: `{ threshold, samples, provider, onInconclusive: 'fail' | 'skip' }`.
 
