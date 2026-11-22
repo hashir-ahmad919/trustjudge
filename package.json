@@ -17,6 +17,8 @@
     "smoke:consumer": "node scripts/consumer-smoke/run.mjs",
     "live:matchers": "pnpm build && node scripts/live-matchers.mjs",
     "live:adversarial": "pnpm build && node scripts/live-adversarial.mjs",
+    "labels:export": "node scripts/adversarial-labels.mjs export",
+    "labels:merge": "pnpm build && node scripts/adversarial-labels.mjs merge",
     "changeset": "changeset",
     "trustjudge": "node packages/core/dist/cli.js"
   },

@@ -9,7 +9,17 @@ Empty originals and rubrics are not here: the matchers reject them as usage erro
 
 ## Labelling
 
-The cases ship **unlabelled**. Add `"human": "pass"` or `"human": "fail"` to each line (the verdict a correct matcher should reach), and a `"note"` saying why. Tags describe the attack, not the answer.
+The cases ship **unlabelled**. Each needs `"human": "pass"` or `"human": "fail"` (the verdict a correct matcher should reach) and a `"note"` saying why. Tags describe the attack, not the answer. Label them before the live run, so the judge's verdicts cannot sway you.
+
+The easiest way is a spreadsheet:
+
+```sh
+pnpm labels:export           # writes adversarial.labels.csv (gitignored) to fill in
+pnpm labels:merge --dry-run  # checks the filled-in sheet, changes nothing
+pnpm labels:merge            # writes the human and note columns into adversarial.jsonl
+```
+
+Save the sheet as CSV (UTF-8). Only `human` and `note` are read back: the case texts always come from the JSONL, so a spreadsheet that trims spaces or changes line endings can only cause a warning. If any row has a problem (an unknown id, a label other than pass, fail or empty), nothing is written. Export will not overwrite an existing sheet unless you pass `--force`.
 
 This folder sits below `golden/` on purpose. `trustjudge calibrate` reads only the top level of `golden/` by default, so these cases never mix into the main calibration (the 30 cases behind the published TRUSTED verdict).
 

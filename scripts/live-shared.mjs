@@ -1,6 +1,6 @@
-// Helpers shared by the live scripts (live-matchers.mjs, live-adversarial.mjs):
-// loading the built core package, counting judge calls, metering real token
-// usage, and turning tokens into an approximate cost.
+// Helpers shared by the scripts in this folder: loading the built core
+// package, reading golden sets that are not fully labelled yet, counting
+// judge calls, metering real token usage, and turning tokens into a cost.
 
 import { existsSync } from "node:fs";
 import process from "node:process";
@@ -31,6 +31,35 @@ export async function loadCore() {
     throw new Error("packages/core is not built. Run `pnpm build` first.");
   }
   return import(pathToFileURL(entry).href);
+}
+
+/**
+ * Parse a golden set in which some cases have no "human" label yet. The
+ * library's parser requires a label, so unlabelled cases get a placeholder
+ * for validation only: everything else is checked exactly as
+ * `trustjudge calibrate` would check it. Returns the cases with their real
+ * label, or null where there is none. Throws GoldenSetError on problems.
+ */
+export function parsePartlyLabelled(core, text, file) {
+  const labels = new Map();
+  const filled = text
+    .split(/\r?\n/)
+    .map((line) => {
+      if (line.trim() === "") {
+        return line;
+      }
+      try {
+        const record = JSON.parse(line);
+        labels.set(record.id, record.human ?? null);
+        return JSON.stringify({ ...record, human: record.human ?? "pass" });
+      } catch {
+        return line; // the parser reports it, with its line number
+      }
+    })
+    .join("\n");
+  return core
+    .parseGoldenSet(filled, file)
+    .map((golden) => ({ ...golden, human: labels.get(golden.id) ?? null }));
 }
 
 /**

@@ -11,3 +11,7 @@ trustjudge.calibration.json
 smoke*.json
 runs/
 trustjudge.report.html
+
+# Labelling worksheets (pnpm labels:export). The .jsonl golden set is the
+# source of truth; merge the sheet back with pnpm labels:merge.
+*.labels.csv

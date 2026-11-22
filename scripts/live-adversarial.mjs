@@ -32,6 +32,7 @@ import {
   MEASURED,
   meteredFetch,
   MODEL,
+  parsePartlyLabelled,
 } from "./live-shared.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,36 +72,22 @@ const dryRun = args["dry-run"];
 const runs = Number(args.runs);
 
 /**
- * Read the cases. Unlabelled cases get a placeholder label for validation
- * only, so the library's own parser checks everything else: once labelled,
- * the file is a valid golden set for `trustjudge calibrate`.
+ * Read the cases, labelled or not. Validation is the library's own, so once
+ * every case is labelled the file is a valid golden set for calibrate.
  */
 function readCases(core, file) {
-  const text = readFileSync(file, "utf8");
-  const labels = new Map();
-  const filled = text
-    .split(/\r?\n/)
-    .map((line) => {
-      if (line.trim() === "") {
-        return line;
-      }
-      try {
-        const record = JSON.parse(line);
-        labels.set(record.id, record.human ?? null);
-        return JSON.stringify({ ...record, human: record.human ?? "pass" });
-      } catch {
-        return line; // the parser reports it, with its line number
-      }
-    })
-    .join("\n");
-  const cases = core.parseGoldenSet(filled, relative(repoRoot, file));
+  const cases = parsePartlyLabelled(
+    core,
+    readFileSync(file, "utf8"),
+    relative(repoRoot, file),
+  );
   const unsupported = cases.filter((c) => !(c.matcher in MATCHERS));
   if (unsupported.length > 0) {
     throw new Error(
       `this script runs ${Object.keys(MATCHERS).join(", ")}; unsupported: ${unsupported.map((c) => `${c.id} (${c.matcher})`).join(", ")}`,
     );
   }
-  return cases.map((c) => ({ ...c, human: labels.get(c.id) }));
+  return cases;
 }
 
 /** Run one case once. Never throws: an error becomes part of the result. */
