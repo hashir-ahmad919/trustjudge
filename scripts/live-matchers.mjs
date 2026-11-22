@@ -15,14 +15,17 @@
 //
 // Privacy: the example texts below are sent to Anthropic. They are fixtures.
 
-import { existsSync } from "node:fs";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL, URL } from "node:url";
 import { parseArgs } from "node:util";
-
-const MODEL = "claude-haiku-5-5";
-// Claude Haiku 5.5 list price per million tokens (prompts under 100K tokens).
-const PRICE_PER_MTOK = { input: 0.1, output: 0.5 };
+import {
+  counted,
+  indent,
+  loadCore,
+  log,
+  logUsage,
+  meteredFetch,
+  MODEL,
+} from "./live-shared.mjs";
 
 const ORIGINAL =
   "hi my order hasnt arrived yet and i need it before the weekend, can you check where it is";
@@ -112,51 +115,6 @@ const { values: args } = parseArgs({
 });
 const dryRun = args["dry-run"];
 
-function log(message = "") {
-  process.stdout.write(`${message}\n`);
-}
-
-function indent(text) {
-  return text.replace(/^/gm, "    ");
-}
-
-/** Load the built core package, with a clear message if it is not built. */
-async function loadCore() {
-  const entry = fileURLToPath(
-    new URL("../packages/core/dist/index.js", import.meta.url),
-  );
-  if (!existsSync(entry)) {
-    throw new Error("packages/core is not built. Run `pnpm build` first.");
-  }
-  return import(pathToFileURL(entry).href);
-}
-
-/**
- * Wraps fetch to count HTTP requests (retries included) and add up the
- * token usage the Messages API reports, so the summary shows the real cost.
- */
-function meteredFetch() {
-  const meter = { requests: 0, input: 0, output: 0, pending: [] };
-  const wrapped = async (url, init) => {
-    meter.requests += 1;
-    const response = await globalThis.fetch(url, init);
-    meter.pending.push(
-      response
-        .clone()
-        .json()
-        .then(
-          (body) => {
-            meter.input += body?.usage?.input_tokens ?? 0;
-            meter.output += body?.usage?.output_tokens ?? 0;
-          },
-          () => {},
-        ),
-    );
-    return response;
-  };
-  return { meter, fetch: wrapped };
-}
-
 /**
  * A fake judge for the dry run, scripted to agree with the expectation, so
  * the dry run checks wiring and call counts rather than judgement.
@@ -175,23 +133,6 @@ function fakeJudge(core, matcher, expected, output) {
       score: flipped ? 1 - score : score,
     });
   });
-}
-
-/** Wraps a provider to count judge calls and the size of their prompts. */
-function counted(provider) {
-  const counter = { calls: 0, promptChars: 0 };
-  return {
-    counter,
-    provider: {
-      name: provider.name,
-      model: provider.model,
-      complete(request, options) {
-        counter.calls += 1;
-        counter.promptChars += request.system.length + request.user.length;
-        return provider.complete(request, options);
-      },
-    },
-  };
 }
 
 /** Did the verdict come out as the example expects? */
@@ -320,17 +261,7 @@ async function main() {
     );
   }
   if (meter) {
-    await Promise.all(meter.pending);
-    const cost =
-      (meter.input * PRICE_PER_MTOK.input +
-        meter.output * PRICE_PER_MTOK.output) /
-      1_000_000;
-    log(
-      `HTTP requests: ${meter.requests} (more than the judge calls means retries)`,
-    );
-    log(
-      `Tokens: ${meter.input} input, ${meter.output} output (thinking included). About $${cost.toFixed(4)} at list price.`,
-    );
+    await logUsage(meter);
   }
   const misses = rows.filter((row) => !row.ok).length;
   log(

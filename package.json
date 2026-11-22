@@ -16,6 +16,7 @@
     "check": "pnpm build && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "smoke:consumer": "node scripts/consumer-smoke/run.mjs",
     "live:matchers": "pnpm build && node scripts/live-matchers.mjs",
+    "live:adversarial": "pnpm build && node scripts/live-adversarial.mjs",
     "changeset": "changeset",
     "trustjudge": "node packages/core/dist/cli.js"
   },

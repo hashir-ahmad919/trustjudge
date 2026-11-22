@@ -344,6 +344,7 @@ pnpm check       # everything above, plus a Prettier check
 
 pnpm smoke:consumer         # pack the packages and test them in a fresh npm project
 pnpm live:matchers --dry-run  # free; without --dry-run it makes 16 real judge calls
+pnpm live:adversarial --dry-run  # prompt-injection and messy-input cases, see golden/adversarial
 ```
 
 CI runs `pnpm check` on Node 22, then the consumer smoke test on Node 22 and the latest LTS. Releases use [changesets](https://github.com/changesets/changesets): add one with `pnpm changeset`.
