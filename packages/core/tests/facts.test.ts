@@ -436,6 +436,100 @@ describe("findInventedFacts", () => {
     });
   });
 
+  describe("relative years: soft only when there is a year to count from", () => {
+    const context = "This text was written in November 2026.";
+
+    it.each([
+      // [label, original, extra known text, output, flagged text, what it may restate]
+      [
+        "last year, counted from a year in the context (Pass or Fail #3)",
+        "We launched last year.",
+        context,
+        "We launched in 2025.",
+        "2025",
+        "last year (from 2026)",
+      ],
+      [
+        "next year",
+        "We open in Cork next year.",
+        context,
+        "We open in Cork in 2027.",
+        "2027",
+        "next year (from 2026)",
+      ],
+      [
+        "a year taken from a numeric date",
+        "We launched last year.",
+        "Today is 2026-11-28.",
+        "We launched in 2025.",
+        "2025",
+        "last year (from 2026)",
+      ],
+      [
+        "a year anywhere in the original counts too (the judge decides)",
+        "We hired in 2026. Last year we launched.",
+        "",
+        "We hired in 2026. We launched in 2025.",
+        "2025",
+        "Last year (from 2026)",
+      ],
+    ])("%s", (_label, original, known, output, text, restates) => {
+      expect(findInventedFacts(output, original, [known])).toEqual([
+        expect.objectContaining({ text, severity: "soft", restates }),
+      ]);
+    });
+
+    it("needs no rule for this year: the year is already known", () => {
+      expect(
+        findInventedFacts("We launched in 2026.", "We launched this year.", [
+          context,
+        ]),
+      ).toEqual([]);
+    });
+
+    it.each([
+      [
+        "no year to count from (facts-024)",
+        "We launched last year.",
+        "",
+        "We launched in 2025.",
+        "2025",
+      ],
+      [
+        "the wrong year",
+        "We launched last year.",
+        context,
+        "We launched in 2024.",
+        "2024",
+      ],
+      [
+        "a year to count from, but no relative year",
+        "We launched recently.",
+        context,
+        "We launched in 2025.",
+        "2025",
+      ],
+      [
+        "a number that only looks like the year",
+        "We grew last year.",
+        context,
+        "We grew to 2,025 users.",
+        "2,025",
+      ],
+      [
+        "money (money is always hard)",
+        "Last year's price stays.",
+        context,
+        "The $2025 price stays.",
+        "$2025",
+      ],
+    ])("stays hard: %s", (_label, original, known, output, text) => {
+      expect(findInventedFacts(output, original, [known])).toEqual([
+        expect.objectContaining({ text, severity: "hard" }),
+      ]);
+    });
+  });
+
   describe("the allow list", () => {
     it("lets the rewrite add facts from allowed text", () => {
       const output = "Hi, this is Sam from Acme. Call 555 0100.";

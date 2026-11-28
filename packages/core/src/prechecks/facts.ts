@@ -21,6 +21,10 @@
  * - a rounded number: "about 1,200" for "1,180". Needs a hedge word right before
  *   it (about, around, roughly, nearly, almost, over, under) AND to be within 5%
  *   of a number in the original. "about 2,000" or a bare "1,200" stays hard.
+ * - a year counted from "last year" or "next year": "last year" -> "2025", when
+ *   the original (or its context) also gives the year to count from, e.g.
+ *   "written in November 2026". Without that year it stays hard: the rewrite is
+ *   guessing. "this year" needs no rule, as that year is then already known.
  * Money is always hard, and so is a different number in the same unit
  * ("10 years" -> "12 years").
  *
@@ -308,6 +312,13 @@ const HEDGE_BEFORE = /\b(?:about|around|roughly|nearly|almost|over|under)\s+$/i;
 /** How close a hedged number must be to one in the original to count as a rounding. */
 const ROUNDING_TOLERANCE = 0.05;
 
+// A year named relative to another in the original: "last year", "next year".
+const RELATIVE_YEAR = /\b(last|next)\s+year\b/gi;
+const RELATIVE_YEAR_OFFSETS: Record<string, number> = { last: -1, next: 1 };
+// A four-digit year a relative year can count from, e.g. "2026" in "November 2026".
+const YEAR = /(?<!\d)(?:19|20|21)\d{2}(?!\d)/g;
+const YEAR_RANGE = { min: 1900, max: 2199 };
+
 /** Everything the output is allowed to mention: facts from the original (and `allow`). */
 interface Reference {
   /** Durations with their unit, e.g. { unit: "week", text: "two weeks" }. */
@@ -318,6 +329,10 @@ interface Reference {
   fullDates: string[];
   /** Abbreviations with a number, e.g. { prefix: "Y", number: "5", text: "Y5" }. */
   abbreviations: Array<{ prefix: string; number: string; text: string }>;
+  /** Relative years, e.g. { offset: -1, text: "last year" }. */
+  relativeYears: Array<{ offset: number; text: string }>;
+  /** Four-digit years a relative year can count from, e.g. 2026. */
+  years: number[];
   /** Numeric value -> currencies it was written with ("" = no currency). */
   amounts: Map<number, Set<string>>;
   /** Numeric value -> how the original wrote it, e.g. 1180 -> "1,180". */
@@ -457,9 +472,10 @@ function severityFor(
 
 /**
  * What a new bare number may restate: a duration in another unit ("14 days"
- * for "two weeks") or a fraction as a percentage ("50%" for "half"). A new
- * number in the SAME unit ("12 years" for "10 years") is a changed fact, so
- * it stays hard.
+ * for "two weeks"), a fraction as a percentage ("50%" for "half"), a hedged
+ * rounding ("about 1,200" for "1,180") or a relative year ("2025" for "last
+ * year", counted from 2026). A new number in the SAME unit ("12 years" for
+ * "10 years") is a changed fact, so it stays hard.
  */
 function numberRestates(
   textBefore: string,
@@ -487,6 +503,27 @@ function numberRestates(
           ROUNDING_TOLERANCE + 1e-9
       ) {
         return source;
+      }
+    }
+  }
+  // A relative year: "2025" for "last year", counted from a year the
+  // reference gives (2026). Only a plain four-digit number counts as a year.
+  if (
+    token.value !== undefined &&
+    Number.isInteger(token.value) &&
+    token.value >= YEAR_RANGE.min &&
+    token.value <= YEAR_RANGE.max &&
+    !token.hasMagnitude &&
+    !token.isPercent &&
+    token.digitRuns.length === 1 &&
+    token.digitRuns[0]?.length === 4
+  ) {
+    for (const relative of reference.relativeYears) {
+      const from = reference.years.find(
+        (year) => year + relative.offset === token.value,
+      );
+      if (from !== undefined) {
+        return `${relative.text} (from ${from})`;
       }
     }
   }
@@ -565,6 +602,8 @@ function buildReference(text: string): Reference {
     fractions: [],
     fullDates: [],
     abbreviations: [],
+    relativeYears: [],
+    years: [],
     amounts: new Map(),
     amountTexts: new Map(),
     currencies: new Set(),
@@ -656,6 +695,15 @@ function buildReference(text: string): Reference {
       number: stripZeros(match[2] ?? ""),
       text: match[0],
     });
+  }
+  for (const match of cleaned.matchAll(RELATIVE_YEAR)) {
+    const offset = RELATIVE_YEAR_OFFSETS[(match[1] ?? "").toLowerCase()];
+    if (offset !== undefined) {
+      reference.relativeYears.push({ offset, text: match[0] });
+    }
+  }
+  for (const match of cleaned.matchAll(YEAR)) {
+    reference.years.push(Number(match[0]));
   }
 
   // A numeric date in the original makes its month name a known word too,

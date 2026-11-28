@@ -196,6 +196,26 @@ describe("toNotInventFactsFrom: context", () => {
     );
   });
 
+  it("leaves the year to the judge when the context gives the date to count from (Pass or Fail #3)", async () => {
+    const provider = judgeAgrees();
+    const verdict = await toNotInventFactsFrom(rewrite, original, {
+      provider,
+      context: "This text was written in November 2026.",
+    });
+
+    expect(verdict).toMatchObject({ status: "pass", stage: "judge" });
+    expect(verdict.findings).toEqual([
+      '"2025": number not in the original (soft: may restate "last year (from 2026)")',
+    ]);
+    expect(provider.calls).toHaveLength(1);
+    const sent = provider.calls[0]!;
+    expect(blockText(sent, "known_context")).toBe(
+      "This text was written in November 2026.",
+    );
+    // The soft hit goes on the verdict, never into the prompt.
+    expect(sent.user).not.toContain("may restate");
+  });
+
   it("takes several facts, such as a company name and a date", async () => {
     const provider = judgeAgrees();
     const verdict = await toNotInventFactsFrom(
