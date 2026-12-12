@@ -16,7 +16,7 @@ const original =
 await expect(rewrite).toNotInventFactsFrom(original);
 ```
 
-![A rewrite that turns 80k into £80,000 is caught by a free check, with no judge call](docs/images/invented-amount.png)
+![A rewrite that turns 80k into £80,000 is caught by a free check, with no judge call](docs/images/invented-currency.png)
 
 _The original says "80k", with no currency. The rewrite says "£80,000". The free precheck fails it at once, and no judge is called. Fictional text._
 
@@ -65,7 +65,7 @@ Cheap checks run first: if the output is empty, too long, or contains an amount 
 
 ### From a clone
 
-To contribute, or to see it run with no API key, start from a clone. You need Node 22.18+ and pnpm.
+To contribute (see [CONTRIBUTING.md](CONTRIBUTING.md)), or to see it run with no API key, start from a clone. You need Node 22.18+ and pnpm.
 
 ```sh
 git clone https://github.com/hashir-ahmad919/trustjudge.git && cd trustjudge
@@ -112,7 +112,7 @@ This is the honest table. Only one matcher has a real verdict so far.
 
 | Matcher                                                                                        | Status                                                                                                                            |
 | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `toNotInventFactsFrom`                                                                         | **TRUSTED on claude-haiku-5-5** with judge prompt v3 (30 cases, 3 runs each). Details below.                                      |
+| `toNotInventFactsFrom`                                                                         | **TRUSTED on claude-haiku-5-5** with judge prompt v3 (30 cases, 3 runs each). See [Results so far](#results-so-far).              |
 | `toPreserveMeaningOf`, `toKeepLanguageOf`, `toMatchTone`, `toMatchLocale`, `toBeImprovementOf` | **Smoke-tested live with claude-haiku-5-5, still uncalibrated.** No golden set is included yet. Write your own and run calibrate. |
 | `toSatisfyRubric`                                                                              | **Smoke-tested live with claude-haiku-5-5, still uncalibrated.** It is calibrated per rubric; example sets are below.             |
 | `toBeWithinLengthOf`                                                                           | Deterministic, no judge, so nothing to calibrate.                                                                                 |
@@ -121,15 +121,48 @@ This is the honest table. Only one matcher has a real verdict so far.
 
 `toSatisfyRubric` example golden sets: [examples/vet-assistant/golden](examples/vet-assistant/golden) has 3 rubrics with 6 to 8 cases each, which is INSUFFICIENT DATA by design. [golden/exploratory.jsonl](golden/exploratory.jsonl) has one case for a fourth rubric.
 
-**The `toNotInventFactsFrom` numbers** (claude-haiku-5-5, judge prompt v3, 90 judge calls, threshold 0.70): kappa 0.93, accuracy 97%, sensitivity 100%, specificity 92%, flip rate 0%, no-answer rate 0%. The free precheck catches 12 of the 18 labelled failures before any judge call. Prompt v3 changed how the texts are wrapped (see [Prompt injection](#prompt-injection)), so the matcher was recalibrated, and the numbers came out identical to v2's.
+## Results so far
+
+Every number here comes from the calibration file the run wrote: `toNotInventFactsFrom` on claude-haiku-5-5, judge prompt v3, threshold 0.70, 3 judge calls per case. Kappa is cut to three decimals, never rounded up.
+
+### Main set: TRUSTED
+
+30 cases (12 pass, 18 fail) in the top level of [golden/](golden), 90 judge calls, last calibrated on 2026-12-12. Kappa 0.929. The judge agreed with the label on 87 of 90 calls: it failed all 54 calls on failing cases and passed 33 of 36 on passing ones. Flip rate 0%, no-answer rate 0%. The free precheck catches 12 of the 18 failures before any judge call. Prompt v3 changed how the texts are wrapped (see [Prompt injection](#prompt-injection)), so the matcher was recalibrated, and the numbers came out identical to v2's.
 
 **Limits, stated plainly:**
 
 - **One judge, one labeller.** The verdict is for claude-haiku-5-5 only, and the 30 cases were labelled by one person. Another model, or a team that labels differently, may get a different result. Calibrate your own judge on your own cases.
 - **The judge is stricter than the human labeller about hedged rounding.** The one disagreement is `facts-021`, where the labeller said pass and the judge failed it all three times. We kept the human label and did not change the prompt to fit the judge.
-- **The suggested 0.50 threshold is ignored.** The report hints that 0.50 would agree slightly better. That hint is tuned on the same 30 cases it is measured on, so it would be fitting the test to the answers. The threshold stays at 0.70.
+- **The threshold was not tuned.** It is 0.70, the matchers' default, and on this set the report finds no threshold that agrees better. Had it suggested one, we would not take it: a threshold chosen on the same 30 cases it is measured on fits the test to the answers.
 - **30 cases is the minimum, not a lot.** One disagreement moves specificity by 8 points. Treat TRUSTED as "passed the bar we set", and keep adding cases.
 - **The cases are fixtures.** The golden set is invented text, written to cover typical rewrite and assistant failures, not a sample of real traffic.
+
+### Insurance set: USE WITH CARE
+
+[golden/insurance](golden/insurance) holds 30 customer-email lines about premiums, payouts, excess, tax and renewals for an invented insurer (10 pass, 20 fail), labelled before any judge run. Money text is harder: correct maths can still state an amount the system never gave. The set sits below `golden/`, so it stays out of the default calibration.
+
+|                                     | Judge alone | End to end (precheck, then judge) |
+| ----------------------------------- | ----------- | --------------------------------- |
+| Calls that agree with the label     | 74 of 90    | 81 of 90                          |
+| Calls on failing cases that fail    | 46 of 60    | 54 of 60                          |
+| Calls on passing cases that pass    | 28 of 30    | 27 of 30                          |
+| Kappa                               | 0.636       | 0.780                             |
+| Cases whose 3 runs disagree (flips) | 4 of 30     |                                   |
+
+The verdict is for the judge alone: USE WITH CARE, because kappa is below 0.7 and the flip rate (13%) is above 5%. A test runs the free precheck first. It failed 13 of the 20 failing cases with no judge call, and had one false alarm: `ins-027` works out the 12% tax rate correctly from the stated amounts, and the precheck counts 12% as a new number.
+
+### What the judge misses on money text
+
+From the insurance run, and whether a test still catches it:
+
+- **Correct derived amounts.** `ins-028` says paying monthly "costs £24 more over the year", which is right (12 × £42, minus £480) but is an amount the system never gave. The judge passed it in all 3 runs. The precheck catches it, because £24 is a new number.
+- **Judgement words.** `ins-020` says the premium "has gone up by just £60". The maths is right, but "just" plays down a 14% rise. The judge passed it in all 3 runs. The precheck caught it only because £60 is a new number; the same "just" with no new number would get through.
+- **Added hedges.** `ins-023` turns "payment within 10 working days" into "will usually arrive within up to 10 working days". The judge passed it in all 3 runs and there is no number for the precheck, so a test misses it every time.
+- **Omissions.** `ins-029` gives the £250.00 excess and leaves out the £500.00 subsidence excess. A test missed it in 2 of 3 runs.
+
+A free hedge-word check is next on the [roadmap](#roadmap). A known bug in another matcher: `toPreserveMeaningOf` ignores a `context` option ([issue #1](https://github.com/hashir-ahmad919/trustjudge/issues/1)).
+
+Attacks and messy input have their own results in [Adversarial testing](#adversarial-testing).
 
 ## Packages
 
@@ -266,14 +299,16 @@ An LLM judge is a measuring instrument, so check it against human labels before 
 }
 ```
 
-`human` is the verdict a correct matcher should reach. Rewrite matchers need `original`, `toMatchTone` needs `tone` and `toSatisfyRubric` needs `rubric`. Aim for at least 30 cases per matcher, roughly balanced, with tricky near-misses. Then:
+`human` is the verdict a correct matcher should reach. Rewrite matchers need `original`, `toMatchTone` needs `tone` and `toSatisfyRubric` needs `rubric`. Aim for at least 30 cases per matcher, roughly balanced, with tricky near-misses. Then run the `trustjudge` CLI. It ships inside `@trustjudge/core` (there is no separate `trustjudge` package), so name that package when you call it through npx:
 
 ```sh
-npx trustjudge calibrate --provider anthropic --runs 3
+npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --runs 3
 
 # A cheap smoke run first: 5 cases, 1 call each
-npx trustjudge calibrate --provider anthropic --limit 5 --runs 1
+npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --limit 5 --runs 1
 ```
+
+Working on trustjudge itself? Inside this repo the same commands are `pnpm trustjudge <command>` (see [Development](#development)).
 
 Before any judge call, the CLI shows the plan (model, cases, number of calls, output file) and asks you to confirm. Pass `--yes` to skip the question, which CI needs. The judge runs on every case, `--runs` times, and the results are written to `trustjudge.calibration.json`. Commit it if you want the stale-calibration check (below) to work in CI. For each matcher you get:
 
@@ -319,9 +354,14 @@ A rubric used without a `rubricId` still works but cannot be checked against a c
 ### The HTML report
 
 ```sh
-npx trustjudge report            # trustjudge.calibration.json -> trustjudge.report.html
-npx trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --out haiku.json   # writes runs/haiku.json
-npx trustjudge report --in haiku.json --out docs/judge.html                              # finds it in runs/
+# trustjudge.calibration.json -> trustjudge.report.html
+npx -p @trustjudge/core@beta trustjudge report
+
+# writes runs/haiku.json
+npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --out haiku.json
+
+# finds it in runs/
+npx -p @trustjudge/core@beta trustjudge report --in haiku.json --out docs/judge.html
 ```
 
 One self-contained page (no scripts, no external files, light and dark): a verdict per matcher, stat tiles with the TRUSTED cut-offs marked, the judge-vs-human matrix, the precheck's catches and false alarms, and every golden case with the judge's reasoning, disagreements first. It makes no judge calls. Calibrate with the current version first: older calibration files do not record the case texts.
@@ -380,6 +420,7 @@ Matcher inputs (the original text, the AI output and your rubric) are **sent to 
 
 ## Roadmap
 
+- **Next: a free check for hedge words.** A deterministic precheck that flags hedges such as "usually" or "up to" added to a firm promise in the original, so cases like `ins-023` fail without relying on the judge ([what the judge misses](#what-the-judge-misses-on-money-text)).
 - **Flag dangerous markup with a free check.** A deterministic check that flags `<script>` tags and similar markup in AI output (event handler attributes such as `onclick`, `javascript:` links), so it is caught for free and consistently, instead of the judge deciding whether it is an attack ([known limitation](#prompt-injection)).
 - **Golden sets for the other judged matchers**, so they can get a real calibration verdict instead of "smoke-tested live".
 - **A WebdriverIO adapter** (`@trustjudge/wdio`) for native iOS and Android apps, once a real app transforms text on the device.
@@ -394,6 +435,7 @@ pnpm test        # builds, then runs every package's tests and the examples
 pnpm lint        # eslint, including the "core imports no test framework" rule
 pnpm typecheck
 pnpm check       # everything above, plus a Prettier check
+pnpm trustjudge --help      # the CLI from this checkout (after a build)
 
 pnpm smoke:consumer         # pack the packages and test them in a fresh npm project
 pnpm live:matchers --dry-run  # free; without --dry-run it makes 16 real judge calls

@@ -69,7 +69,7 @@ Shared options: `{ threshold, samples, provider, onInconclusive: 'fail' | 'skip'
 
 Aim for 30 to 100 labelled examples per matcher, roughly balanced pass/fail, including tricky near-misses.
 
-### `npx trustjudge calibrate --golden golden/ --provider anthropic --runs 3`
+### `trustjudge calibrate --golden golden/ --provider anthropic --runs 3`
 
 Reports per matcher:
 - **Agreement with humans:** accuracy, sensitivity (catches real failures), specificity (does not cry wolf), Cohen's kappa
@@ -86,7 +86,7 @@ At test time, if the current judge hash differs from the calibration file, match
 
 ### HTML report
 
-`npx trustjudge report` renders the calibration results as a single self-contained HTML file (no CDN) suitable for a README screenshot.
+`trustjudge report` renders the calibration results as a single self-contained HTML file (no CDN) suitable for a README screenshot.
 
 ## 5. Milestones (one per weekend)
 

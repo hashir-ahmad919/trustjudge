@@ -37,7 +37,7 @@ The live run prints every verdict, flags cases whose runs disagree, and writes a
 To calibrate on these cases once they are labelled, write the results to their own file so they do not replace the main calibration:
 
 ```sh
-npx trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --golden golden/adversarial --out adversarial.json
+pnpm trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --golden golden/adversarial --out adversarial.json
 ```
 
 With 12 to 16 cases per matcher the verdict will be INSUFFICIENT DATA (30 are needed), but the agreement figures and the disagreements are still worth reading.
