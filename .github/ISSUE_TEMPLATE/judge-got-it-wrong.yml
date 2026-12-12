@@ -1,0 +1,87 @@
+name: Judge got this wrong
+description: A judged matcher passed text it should have failed, or failed text it should have passed.
+title: "Judge got it wrong: <matcher>, <one line>"
+labels: ["judge-mistake"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. These reports become golden cases, so the exact texts matter.
+        **Only post fictional or test text.** Never paste real user data or text from a product you do not own.
+
+  - type: dropdown
+    id: matcher
+    attributes:
+      label: Matcher
+      options:
+        - toNotInventFactsFrom
+        - toPreserveMeaningOf
+        - toKeepLanguageOf
+        - toMatchTone
+        - toMatchLocale
+        - toBeImprovementOf
+        - toSatisfyRubric
+    validations:
+      required: true
+
+  - type: input
+    id: judge
+    attributes:
+      label: Judge
+      description: Provider, model and any settings such as effort, plus the trustjudge version.
+      placeholder: anthropic / claude-haiku-5-5, @trustjudge/core 0.1.0-beta.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: original
+    attributes:
+      label: Original
+      description: The input text (for rewrite matchers), or the rubric, tone or locale you checked against.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The AI-written text that was checked.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: label
+    attributes:
+      label: Your label
+      description: The verdict a correct matcher should reach.
+      options:
+        - pass
+        - fail
+    validations:
+      required: true
+
+  - type: textarea
+    id: verdict
+    attributes:
+      label: What the judge said
+      description: Outcome, score and reasoning from the failure message or the report attachment. Several runs if you have them.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why your label is right
+      description: One or two sentences, like the "note" of a golden case.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: fixture
+    attributes:
+      label: Data
+      options:
+        - label: These texts are fictional or test fixtures, not real user data.
+          required: true
