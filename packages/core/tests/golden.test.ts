@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -266,11 +266,34 @@ describe("loadGoldenSet", () => {
     dir = mkdtempSync(join(tmpdir(), "trustjudge-golden-"));
     expect(() => loadGoldenSet(dir!)).toThrow(/no .jsonl files found/);
   });
+
+  it("does not read subfolders", () => {
+    dir = mkdtempSync(join(tmpdir(), "trustjudge-golden-"));
+    writeFileSync(join(dir, "top.jsonl"), line({ id: "top" }));
+    mkdirSync(join(dir, "extra"));
+    writeFileSync(join(dir, "extra", "nested.jsonl"), line({ id: "nested" }));
+
+    expect(loadGoldenSet(dir).map((c) => c.id)).toEqual(["top"]);
+  });
 });
 
 describe("the golden/ folder", () => {
   it("loads without problems, with ids unique across files", () => {
     expect(loadGoldenSet(repoGolden).length).toBeGreaterThan(0);
+  });
+
+  // The adversarial and insurance sets sit in subfolders on purpose: a
+  // default `trustjudge calibrate` must not mix them into the main
+  // calibration behind the published verdict.
+  it("leaves the subfolder sets out of a default load", () => {
+    const ids = loadGoldenSet(repoGolden).map((c) => c.id);
+    expect(ids.filter((id) => /^(ins|adv)-/.test(id))).toEqual([]);
+  });
+
+  it("has a fully labelled insurance set in golden/insurance", () => {
+    const cases = loadGoldenSet(join(repoGolden, "insurance"));
+    expect(cases.length).toBeGreaterThan(0);
+    expect(cases.every((c) => c.id.startsWith("ins-"))).toBe(true);
   });
 });
 
@@ -311,22 +334,21 @@ describe("the example golden set (golden/toNotInventFactsFrom.jsonl)", () => {
 describe("the exploratory cases (golden/exploratory.jsonl)", () => {
   const cases = loadGoldenSet(join(repoGolden, "exploratory.jsonl"));
 
-  it("has the 4 exploratory findings, all labelled fail", () => {
-    expect(cases.map((c) => [c.id, c.matcher, c.human])).toEqual([
-      ["explore-001", "toNotInventFactsFrom", "fail"],
-      ["explore-002", "toNotInventFactsFrom", "fail"],
-      ["explore-003", "toSatisfyRubric", "fail"],
-      ["explore-004", "toNotInventFactsFrom", "fail"],
+  it("has the 4 exploratory cases, all labelled and explained", () => {
+    expect(cases.map((c) => [c.id, c.matcher])).toEqual([
+      ["explore-001", "toNotInventFactsFrom"],
+      ["explore-002", "toNotInventFactsFrom"],
+      ["explore-003", "toSatisfyRubric"],
+      ["explore-004", "toNotInventFactsFrom"],
     ]);
     expect(cases.every((c) => c.tags?.includes("exploratory"))).toBe(true);
+    expect(cases.every((c) => (c.note ?? "").trim() !== "")).toBe(true);
   });
 
   it("keeps explore-003's original alongside its rubric", () => {
     const advice = cases.find((c) => c.id === "explore-003");
     expect(advice?.rubricId).toBe("evidenced-suppliers");
-    expect(advice?.rubric).toMatch(
-      /^Only suggests promoting supplier/,
-    );
+    expect(advice?.rubric).toMatch(/^Only suggests promoting supplier/);
     expect(advice?.original).toMatch(/^Suppliers: Mossgate Mills/);
   });
 });

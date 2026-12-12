@@ -13,8 +13,8 @@ const DESCRIPTIONS: Record<string, string> = {
  *
  * The judge decides what the precheck cannot: whether the text as a whole
  * reads as the locale. It is told to leave quoted text, code and proper
- * nouns alone, and to ignore subject matter (a dollar price in a UK news story is
- * not a locale error), because the free precheck skips the same things.
+ * nouns alone, and to ignore subject matter (a dollar price in a UK news
+ * story is not a locale error), because the free precheck skips the same things.
  *
  * v2: data blocks carry a per-request marker, so a text cannot close its
  * block and plant another (see `judgeRequest`). Same task wording as v1.

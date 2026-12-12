@@ -210,7 +210,7 @@ describe("renderReport", () => {
                 failed: true,
                 findings: [
                   '"£180,000": amount not in the original',
-                  '"Year": name not in the original (soft: may restate "Y5")',
+                  '"Year": name not in the original (soft: may restate "Y4")',
                 ],
               },
               runs: [{ score: 0.1, reasoning: "no", durationMs: 1 }],
@@ -223,10 +223,10 @@ describe("renderReport", () => {
     };
     const html = renderReport(file as never);
     expect(html).toMatch(
-      /<mark class="hit hit-hard"[^>]*>\£180,000<span class="hit-tag">✕ invented<\/span><\/mark>/,
+      /<mark class="hit hit-hard"[^>]*>£180,000<span class="hit-tag">✕ invented<\/span><\/mark>/,
     );
     expect(html).toMatch(
-      /<mark class="hit hit-soft"[^>]*>Year<span class="hit-tag">\? maybe restated<\/span><\/mark> 5 &lt;b&gt;x&lt;\/b&gt;\./,
+      /<mark class="hit hit-soft"[^>]*>Year<span class="hit-tag">\? maybe restated<\/span><\/mark> 4 &lt;b&gt;x&lt;\/b&gt;\./,
     );
   });
   it("tells narrow screens to swipe the overview table", async () => {

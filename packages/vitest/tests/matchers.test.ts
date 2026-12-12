@@ -153,7 +153,9 @@ describe("samples and warnings", () => {
       "only mentions suppliers listed in the original",
       { provider: judge, original: "Suppliers: Mossgate Mills" },
     );
-    expect(block(judge.calls[0]!.user, "original")).toBe("Suppliers: Mossgate Mills");
+    expect(block(judge.calls[0]!.user, "original")).toBe(
+      "Suppliers: Mossgate Mills",
+    );
   });
 });
 

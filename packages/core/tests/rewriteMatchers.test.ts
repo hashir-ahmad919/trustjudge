@@ -154,7 +154,7 @@ describe("toNotInventFactsFrom: soft precheck hits", () => {
       reason: "output contains 1 fact that is not in the original",
       findings: [
         '"Sarah": name not in the original',
-        '"Year": name not in the original (soft: may restate "Y5")',
+        '"Year": name not in the original (soft: may restate "Y4")',
       ],
     });
     expect(provider.calls).toHaveLength(0);

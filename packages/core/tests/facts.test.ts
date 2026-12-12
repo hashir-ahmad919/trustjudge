@@ -268,7 +268,7 @@ describe("findInventedFacts", () => {
         "Sales forecast (Y1 to Y4): 12 to 180.",
         "Sales reach 180 in Year 4.",
         "Year",
-        "Y5",
+        "Y4",
       ],
       [
         "the reverse: a quarter abbreviated",
