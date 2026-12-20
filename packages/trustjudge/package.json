@@ -1,0 +1,47 @@
+{
+  "name": "trustjudge",
+  "version": "0.1.0-beta.1",
+  "description": "The trustjudge CLI: calibrate an LLM judge against human labels and report on it. Runs the CLI that ships in @trustjudge/core.",
+  "keywords": [
+    "llm",
+    "llm-as-a-judge",
+    "ai",
+    "testing",
+    "calibration",
+    "cli"
+  ],
+  "homepage": "https://github.com/hashir-ahmad919/trustjudge#readme",
+  "bugs": {
+    "url": "https://github.com/hashir-ahmad919/trustjudge/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hashir-ahmad919/trustjudge.git",
+    "directory": "packages/trustjudge"
+  },
+  "license": "MIT",
+  "author": "Hashir Ahmad Khan",
+  "type": "module",
+  "bin": {
+    "trustjudge": "./bin/trustjudge.js"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trustjudge/core": "workspace:^"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  }
+}

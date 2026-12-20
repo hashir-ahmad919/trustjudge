@@ -171,6 +171,7 @@ Attacks and messy input have their own results in [Adversarial testing](#adversa
 | `@trustjudge/core`       | Framework-free matcher logic, prechecks and judge providers. Strings in, verdicts out. |
 | `@trustjudge/playwright` | `expect()` matchers for Playwright (web, mobile web, Electron). Accepts Locators.      |
 | `@trustjudge/vitest`     | `expect()` matchers for Vitest, for testing your enhance API directly.                 |
+| `trustjudge`             | The `trustjudge` CLI, for `npx trustjudge`. Runs the CLI that ships in core.           |
 
 ## Matchers
 
@@ -331,14 +332,16 @@ An LLM judge is a measuring instrument, so check it against human labels before 
 }
 ```
 
-`human` is the verdict a correct matcher should reach. Rewrite matchers need `original`, `toMatchTone` needs `tone` and `toSatisfyRubric` needs `rubric`. Aim for at least 30 cases per matcher, roughly balanced, with tricky near-misses. Then run the `trustjudge` CLI. It ships inside `@trustjudge/core` (there is no separate `trustjudge` package), so name that package when you call it through npx:
+`human` is the verdict a correct matcher should reach. Rewrite matchers need `original`, `toMatchTone` needs `tone` and `toSatisfyRubric` needs `rubric`. Aim for at least 30 cases per matcher, roughly balanced, with tricky near-misses. Then run the `trustjudge` CLI:
 
 ```sh
-npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --runs 3
+npx trustjudge@beta calibrate --provider anthropic --runs 3
 
 # A cheap smoke run first: 5 cases, 1 call each
-npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --limit 5 --runs 1
+npx trustjudge@beta calibrate --provider anthropic --limit 5 --runs 1
 ```
+
+The `trustjudge` package only starts the CLI that ships inside `@trustjudge/core`, so you can also name the scoped package and get the same CLI: `npx -p @trustjudge/core@beta trustjudge calibrate ...`.
 
 Working on trustjudge itself? Inside this repo the same commands are `pnpm trustjudge <command>` (see [Development](#development)).
 
@@ -387,13 +390,13 @@ A rubric used without a `rubricId` still works but cannot be checked against a c
 
 ```sh
 # trustjudge.calibration.json -> trustjudge.report.html
-npx -p @trustjudge/core@beta trustjudge report
+npx trustjudge@beta report
 
 # writes runs/haiku.json
-npx -p @trustjudge/core@beta trustjudge calibrate --provider anthropic --model claude-haiku-5-5 --out haiku.json
+npx trustjudge@beta calibrate --provider anthropic --model claude-haiku-5-5 --out haiku.json
 
 # finds it in runs/
-npx -p @trustjudge/core@beta trustjudge report --in haiku.json --out docs/judge.html
+npx trustjudge@beta report --in haiku.json --out docs/judge.html
 ```
 
 One self-contained page (no scripts, no external files, light and dark): a verdict per matcher, stat tiles with the TRUSTED cut-offs marked, the judge-vs-human matrix, the precheck's catches and false alarms, and every golden case with the judge's reasoning, disagreements first. It makes no judge calls. Calibrate with the current version first: older calibration files do not record the case texts.
