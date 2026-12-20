@@ -214,3 +214,76 @@ describe("onInconclusive: 'skip'", () => {
     );
   });
 });
+
+describe("hedgeWords", () => {
+  const original = "Payment within 10 working days.";
+  const hedged = "Payment will usually arrive within 10 working days.";
+  const context = { isNot: false };
+
+  it("soft by default: listed, but the judge decides", async () => {
+    await expect(hedged).toNotInventFactsFrom(original);
+  });
+
+  it("strict in the defaults fails without calling the judge", async () => {
+    const judge = new FakeProvider({ score: 1, reasoning: "Fine." });
+    const matchers = createTrustjudgeMatchers({
+      provider: judge,
+      hedgeWords: { strict: true, add: ["normally"] },
+    });
+    const result = await matchers.toNotInventFactsFrom.call(
+      context,
+      hedged,
+      original,
+    );
+    expect(result.pass).toBe(false);
+    expect(result.message()).toContain(
+      "output adds or drops 1 hedge word compared with the original (hedgeWords.strict is on)",
+    );
+    expect(judge.calls).toHaveLength(0);
+
+    // The defaults' added word applies too.
+    const added = await matchers.toPreserveMeaningOf.call(
+      context,
+      "We normally pay in 10 working days.",
+      "We pay in 10 working days.",
+    );
+    expect(added.message()).toContain('"normally": hedge word added');
+
+    // A per-call hedgeWords is merged with the defaults: adding a word
+    // keeps strict on, and the defaults' word is still checked.
+    const merged = await matchers.toNotInventFactsFrom.call(
+      context,
+      "We normally pay in 10 working days, as a rule.",
+      "We pay in 10 working days.",
+      { hedgeWords: { add: ["as a rule"] } },
+    );
+    expect(merged.pass).toBe(false);
+    expect(merged.message()).toContain("hedgeWords.strict is on");
+    expect(merged.message()).toContain('"normally": hedge word added');
+    expect(merged.message()).toContain('"as a rule": hedge word added');
+    expect(judge.calls).toHaveLength(0);
+
+    // Only an explicit per-call strict: false turns it off.
+    const relaxed = await matchers.toNotInventFactsFrom.call(
+      context,
+      hedged,
+      original,
+      { hedgeWords: { strict: false } },
+    );
+    expect(relaxed.pass).toBe(true);
+    expect(judge.calls).toHaveLength(1);
+  });
+
+  it("strict per call fails toPreserveMeaningOf without the judge", async () => {
+    const error = await expect("Payment within 10 working days.")
+      .toPreserveMeaningOf("Payment within up to 10 working days.", {
+        hedgeWords: { strict: true },
+      })
+      .then(
+        () => undefined,
+        (e: unknown) => e as Error,
+      );
+    expect(error?.message).toContain('"up to": hedge word removed');
+    expect(error?.message).toContain("hedgeWords.strict is on");
+  });
+});

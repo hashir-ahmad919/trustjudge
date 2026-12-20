@@ -5,7 +5,10 @@ export {
   toSatisfyRubric,
   type RubricOptions,
 } from "./matchers/toSatisfyRubric";
-export { toPreserveMeaningOf } from "./matchers/toPreserveMeaningOf";
+export {
+  toPreserveMeaningOf,
+  type MeaningOptions,
+} from "./matchers/toPreserveMeaningOf";
 export {
   toNotInventFactsFrom,
   type FactOptions,
@@ -21,6 +24,12 @@ export {
   toBeWithinLengthOf,
   type LengthOptions,
 } from "./matchers/toBeWithinLengthOf";
+
+// Deterministic prechecks with an option users can change.
+export {
+  DEFAULT_HEDGE_WORDS,
+  type HedgeWordsOptions,
+} from "./prechecks/hedges";
 
 export type { JudgeProvider, JudgeRequest } from "./judge/provider";
 export type { ModelSettings } from "./judge/settings";
@@ -97,4 +106,9 @@ export {
 } from "./calibration/file";
 export { TrustjudgeCalibrationError, TrustjudgeUsageError } from "./errors";
 export { checkCalibration, type JudgeIdentity } from "./calibration/staleness";
-export { assertNotNegated } from "./adapters";
+export {
+  assertNotNegated,
+  mergeHedgeWords,
+  withMatcherDefaults,
+  type MatcherDefaults,
+} from "./adapters";

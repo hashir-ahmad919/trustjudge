@@ -315,3 +315,59 @@ test.describe("toBeWithinLengthOf", () => {
     baseExpect(error.message).toContain("maxRatio 1.5 allows at most 40");
   });
 });
+
+test.describe("hedgeWords", () => {
+  const original = "Payment within 10 working days.";
+  const hedged = "Payment will usually arrive within 10 working days.";
+
+  test("soft by default: listed, but the judge decides", async () => {
+    await expect(hedged).toNotInventFactsFrom(original);
+  });
+
+  test("strict in the defaults fails without calling the judge", async () => {
+    const judge = new FakeProvider({ score: 1, reasoning: "Fine." });
+    const strictExpect = baseExpect.extend(
+      createTrustjudgeMatchers({
+        provider: judge,
+        hedgeWords: { strict: true },
+      }),
+    );
+    const error = await failureOf(
+      strictExpect(hedged).toNotInventFactsFrom(original),
+    );
+    baseExpect(error.message).toContain(
+      "output adds or drops 1 hedge word compared with the original (hedgeWords.strict is on)",
+    );
+    baseExpect(error.message).toContain('"usually": hedge word added');
+    baseExpect(judge.calls).toHaveLength(0);
+
+    // A per-call hedgeWords is merged with the defaults: adding a word
+    // keeps strict on, and the added word is checked too.
+    const merged = await failureOf(
+      strictExpect("We normally pay in 10 working days.").toNotInventFactsFrom(
+        "We pay in 10 working days.",
+        { hedgeWords: { add: ["normally"] } },
+      ),
+    );
+    baseExpect(merged.message).toContain("hedgeWords.strict is on");
+    baseExpect(merged.message).toContain('"normally": hedge word added');
+    baseExpect(judge.calls).toHaveLength(0);
+
+    // Only an explicit per-call strict: false turns it off.
+    await strictExpect(hedged).toNotInventFactsFrom(original, {
+      hedgeWords: { strict: false },
+    });
+    baseExpect(judge.calls).toHaveLength(1);
+  });
+
+  test("strict per call fails toPreserveMeaningOf without the judge", async () => {
+    const error = await failureOf(
+      expect("Payment within 10 working days.").toPreserveMeaningOf(
+        "Payment within up to 10 working days.",
+        { hedgeWords: { strict: true } },
+      ),
+    );
+    baseExpect(error.message).toContain('"up to": hedge word removed');
+    baseExpect(error.message).toContain("hedgeWords.strict is on");
+  });
+});

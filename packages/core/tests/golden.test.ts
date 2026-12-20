@@ -282,12 +282,20 @@ describe("the golden/ folder", () => {
     expect(loadGoldenSet(repoGolden).length).toBeGreaterThan(0);
   });
 
-  // The adversarial and insurance sets sit in subfolders on purpose: a
-  // default `trustjudge calibrate` must not mix them into the main
+  // The adversarial, insurance and hedge sets sit in subfolders on purpose:
+  // a default `trustjudge calibrate` must not mix them into the main
   // calibration behind the published verdict.
   it("leaves the subfolder sets out of a default load", () => {
     const ids = loadGoldenSet(repoGolden).map((c) => c.id);
-    expect(ids.filter((id) => /^(ins|adv)-/.test(id))).toEqual([]);
+    expect(ids.filter((id) => /^(ins|adv|hedge)-/.test(id))).toEqual([]);
+  });
+
+  it("has a labelled hedge set in golden/hedges", () => {
+    const cases = loadGoldenSet(join(repoGolden, "hedges"));
+    expect(cases.map((c) => [c.id, c.human])).toEqual([
+      ["hedge-001", "fail"],
+      ["hedge-002", "pass"],
+    ]);
   });
 
   it("has a fully labelled insurance set in golden/insurance", () => {
