@@ -11,11 +11,14 @@ import {
   toPreserveMeaningOf as coreToPreserveMeaningOf,
   toSatisfyRubric as coreToSatisfyRubric,
   TrustjudgeUsageError,
+  withMatcherDefaults,
   type FactOptions,
   type JudgeOptions,
   type LengthOptions,
   type ImprovementOptions,
   type LocaleOptions,
+  type MatcherDefaults,
+  type MeaningOptions,
   type RubricOptions,
   type Verdict,
 } from "@trustjudge/core";
@@ -23,10 +26,13 @@ import {
 export type {
   CalibrationCheckOptions,
   FactOptions,
+  HedgeWordsOptions,
   JudgeOptions,
   LengthOptions,
   ImprovementOptions,
   LocaleOptions,
+  MatcherDefaults,
+  MeaningOptions,
   RubricOptions,
   Verdict,
 } from "@trustjudge/core";
@@ -62,7 +68,7 @@ interface MatcherResult {
  *
  * await expect(page.getByRole("textbox")).toPreserveMeaningOf(original);
  */
-export function createTrustjudgeMatchers(defaults: JudgeOptions = {}) {
+export function createTrustjudgeMatchers(defaults: MatcherDefaults = {}) {
   return {
     toSatisfyRubric(
       this: MatcherContext,
@@ -79,10 +85,14 @@ export function createTrustjudgeMatchers(defaults: JudgeOptions = {}) {
       this: MatcherContext,
       received: unknown,
       original: string,
-      options?: JudgeOptions,
+      options?: MeaningOptions,
     ): Promise<MatcherResult> {
       return check(this, "toPreserveMeaningOf", received, (output) =>
-        coreToPreserveMeaningOf(output, original, { ...defaults, ...options }),
+        coreToPreserveMeaningOf(
+          output,
+          original,
+          withMatcherDefaults(defaults, options),
+        ),
       );
     },
 
@@ -93,7 +103,11 @@ export function createTrustjudgeMatchers(defaults: JudgeOptions = {}) {
       options?: FactOptions,
     ): Promise<MatcherResult> {
       return check(this, "toNotInventFactsFrom", received, (output) =>
-        coreToNotInventFactsFrom(output, original, { ...defaults, ...options }),
+        coreToNotInventFactsFrom(
+          output,
+          original,
+          withMatcherDefaults(defaults, options),
+        ),
       );
     },
 

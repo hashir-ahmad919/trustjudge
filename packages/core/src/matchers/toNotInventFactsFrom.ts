@@ -2,6 +2,13 @@ import { TrustjudgeUsageError } from "../errors";
 import { noInventedFactsPrompt } from "../judge/prompts/noInventedFacts";
 import { resolveJudgeOptions, type JudgeOptions } from "../options";
 import { findInventedFacts, type InventedFact } from "../prechecks/facts";
+import {
+  checkHedgeWords,
+  hedgeChangeSummary,
+  resolveHedgeWords,
+  STRICT_HEDGE_NOTE,
+  type HedgeWordsOptions,
+} from "../prechecks/hedges";
 import { checkNotEmpty } from "../prechecks/notEmpty";
 import type { Verdict } from "../verdict";
 import { requireString, requireText } from "./args";
@@ -22,6 +29,13 @@ export interface FactOptions extends JudgeOptions {
    * quiets the precheck.
    */
   context?: string | string[];
+  /**
+   * Change the hedge words the precheck looks for ("usually", "up to" and so
+   * on), e.g. `{ add: ["normally"], remove: ["may"] }`. A hedge added to or
+   * dropped from the original is a soft hit: listed, but the judge decides.
+   * With `strict: true` it is a hard hit: the test fails without the judge.
+   */
+  hedgeWords?: HedgeWordsOptions;
 }
 
 /**
@@ -30,8 +44,9 @@ export interface FactOptions extends JudgeOptions {
  * Runs a deterministic fact diff first. A hard hit (any amount, or a number,
  * date or capitalised name that cannot be a restatement) fails at once,
  * without calling the judge. A soft hit (e.g. "14 days" for "two weeks") is
- * left to the judge, and listed in the verdict. The judge also looks for
- * subtler inventions. Soft hits are not put into the judge's prompt.
+ * left to the judge, and listed in the verdict. So is a hedge word ("usually",
+ * "up to") that the rewrite adds or drops. The judge also looks for subtler
+ * inventions. Soft hits are not put into the judge's prompt.
  */
 export async function toNotInventFactsFrom(
   output: string,
@@ -66,6 +81,7 @@ export async function toNotInventFactsFrom(
     );
   }
   const context = contexts.length > 0 ? contexts.join("\n") : undefined;
+  const hedgeWords = resolveHedgeWords(MATCHER, options?.hedgeWords);
   const opts = resolveJudgeOptions(MATCHER, options);
   const base = {
     matcher: MATCHER,
@@ -81,17 +97,19 @@ export async function toNotInventFactsFrom(
 
   const invented = findInventedFacts(output, original, [...allow, ...contexts]);
   const hard = invented.filter((fact) => fact.severity === "hard");
-  // Hard hits first, then soft ones, so the deciding facts lead the list.
+  const hedges = checkHedgeWords(output, original, hedgeWords);
+  const hardHedges = hedges.severity === "hard" ? hedges.findings : [];
+  // Hard hits first, then soft ones, so the deciding hits lead the list.
   const findings = [
-    ...hard,
-    ...invented.filter((f) => f.severity === "soft"),
-  ].map(describeFact);
-  if (hard.length > 0) {
+    ...hard.map(describeFact),
+    ...hardHedges,
+    ...invented.filter((f) => f.severity === "soft").map(describeFact),
+    ...(hedges.severity === "soft" ? hedges.findings : []),
+  ];
+  if (hard.length > 0 || hardHedges.length > 0) {
     return precheckFailure(
       base,
-      hard.length === 1
-        ? "output contains 1 fact that is not in the original"
-        : `output contains ${hard.length} facts that are not in the original`,
+      failureReason(hard.length, hardHedges.length),
       findings,
     );
   }
@@ -104,6 +122,21 @@ export async function toNotInventFactsFrom(
     { original, output, ...(context !== undefined && { context }) },
     opts,
   );
+}
+
+/** Why the precheck failed: invented facts, strict hedge changes, or both. */
+function failureReason(facts: number, hedges: number): string {
+  const factText =
+    facts === 1
+      ? "contains 1 fact that is not in the original"
+      : `contains ${facts} facts that are not in the original`;
+  if (hedges === 0) {
+    return `output ${factText}`;
+  }
+  const hedgeText = `${hedgeChangeSummary(hedges)} ${STRICT_HEDGE_NOTE}`;
+  return facts === 0
+    ? `output ${hedgeChangeSummary(hedges)} compared with the original ${STRICT_HEDGE_NOTE}`
+    : `output ${factText}, and ${hedgeText}`;
 }
 
 function describeFact(fact: InventedFact): string {

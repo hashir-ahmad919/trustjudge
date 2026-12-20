@@ -157,10 +157,10 @@ From the insurance run, and whether a test still catches it:
 
 - **Correct derived amounts.** `ins-028` says paying monthly "costs £24 more over the year", which is right (12 × £42, minus £480) but is an amount the system never gave. The judge passed it in all 3 runs. The precheck catches it, because £24 is a new number.
 - **Judgement words.** `ins-020` says the premium "has gone up by just £60". The maths is right, but "just" plays down a 14% rise. The judge passed it in all 3 runs. The precheck caught it only because £60 is a new number; the same "just" with no new number would get through.
-- **Added hedges.** `ins-023` turns "payment within 10 working days" into "will usually arrive within up to 10 working days". The judge passed it in all 3 runs and there is no number for the precheck, so a test misses it every time.
+- **Added hedges.** `ins-023` turns "payment within 10 working days" into "will usually arrive within up to 10 working days". The judge passed it in all 3 runs and there is no number for the fact check. The [hedge-word check](#hedge-words) now lists "usually" and "up to". By default they are soft hits, so the judge still decides and a test still passes it. With `hedgeWords: { strict: true }` the test fails at the precheck, without the judge. The table above was measured before this check, with the default behaviour.
 - **Omissions.** `ins-029` gives the £250.00 excess and leaves out the £500.00 subsidence excess. A test missed it in 2 of 3 runs.
 
-A free hedge-word check is next on the [roadmap](#roadmap). A known bug in another matcher: `toPreserveMeaningOf` ignores a `context` option ([issue #1](https://github.com/hashir-ahmad919/trustjudge/issues/1)).
+A known bug in another matcher: `toPreserveMeaningOf` ignores a `context` option ([issue #1](https://github.com/hashir-ahmad919/trustjudge/issues/1)).
 
 Attacks and messy input have their own results in [Adversarial testing](#adversarial-testing).
 
@@ -176,16 +176,16 @@ Attacks and messy input have their own results in [Adversarial testing](#adversa
 
 Rewrite matchers take the user's original text; the AI's rewrite goes in `expect()`.
 
-| Matcher                                                          | Checks                                                                              | Free deterministic precheck first                                                                                              |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `toPreserveMeaningOf(original)`                                  | Says the same thing, nothing important dropped                                      | Output not empty, and has words (see below)                                                                                    |
-| `toNotInventFactsFrom(original, { allow })`                      | No new names, numbers, dates, amounts, claims or promises                           | Any number, amount, date or capitalised name not in the original fails immediately, unless it may be a restatement (see below) |
-| `toKeepLanguageOf(original)`                                     | Same language as the original                                                       | Writing system (e.g. Cyrillic in, Latin out fails immediately)                                                                 |
-| `toBeImprovementOf(original, rubric, { rubricId })`              | The output is better than the original on the rubric, judged in both reading orders | Output not empty, has words (see below), and not identical to the original                                                     |
-| `toMatchLocale(locale, { allow })`                               | Reads as the locale, e.g. `"en-GB"`: spelling, vocabulary, date and unit formats    | en-GB and en-US only: US spellings, "ZIP code", a date that can only be MM/DD fail at once (see below)                         |
-| `toMatchTone(tone)`                                              | e.g. `"professional, confident, not salesy"`                                        | Output not empty                                                                                                               |
-| `toSatisfyRubric(rubric, { original })`                          | Any free-text rubric; `original` is optional context                                | Output not empty; with `original`, also has words (see below)                                                                  |
-| `toBeWithinLengthOf(original, { minRatio, maxRatio, maxChars })` | Length bounds                                                                       | Fully deterministic, no judge                                                                                                  |
+| Matcher                                                          | Checks                                                                              | Free deterministic precheck first                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toPreserveMeaningOf(original)`                                  | Says the same thing, nothing important dropped                                      | Output not empty, and has words (see below). Added or dropped [hedge words](#hedge-words) are soft hits, or hard with `strict`                                                                                    |
+| `toNotInventFactsFrom(original, { allow })`                      | No new names, numbers, dates, amounts, claims or promises                           | Any number, amount, date or capitalised name not in the original fails immediately, unless it may be a restatement (see below). Added or dropped [hedge words](#hedge-words) are soft hits, or hard with `strict` |
+| `toKeepLanguageOf(original)`                                     | Same language as the original                                                       | Writing system (e.g. Cyrillic in, Latin out fails immediately)                                                                                                                                                    |
+| `toBeImprovementOf(original, rubric, { rubricId })`              | The output is better than the original on the rubric, judged in both reading orders | Output not empty, has words (see below), and not identical to the original                                                                                                                                        |
+| `toMatchLocale(locale, { allow })`                               | Reads as the locale, e.g. `"en-GB"`: spelling, vocabulary, date and unit formats    | en-GB and en-US only: US spellings, "ZIP code", a date that can only be MM/DD fail at once (see below)                                                                                                            |
+| `toMatchTone(tone)`                                              | e.g. `"professional, confident, not salesy"`                                        | Output not empty                                                                                                                                                                                                  |
+| `toSatisfyRubric(rubric, { original })`                          | Any free-text rubric; `original` is optional context                                | Output not empty; with `original`, also has words (see below)                                                                                                                                                     |
+| `toBeWithinLengthOf(original, { minRatio, maxRatio, maxChars })` | Length bounds                                                                       | Fully deterministic, no judge                                                                                                                                                                                     |
 
 Options for judged matchers: `{ provider, threshold, timeoutMs, onInconclusive, samples, calibration }`. All matchers are async: always `await` them. `.not` is not supported, because negating a judgement can hide failures; phrase the rubric positively instead.
 
@@ -213,6 +213,38 @@ Any other locale (`fr-FR`, `en-AU`) is judged by the model alone, and the verdic
 - a year counted from "last year" or "next year": "last year" as "2025", when the original or `context` also gives the year to count from (such as "written in November 2026"). Without that year it stays hard, because the rewrite is guessing
 
 Money is always hard, and so is a different number in the same unit ("10 years" as "12 years"). Soft hits are listed in the verdict but not sent to the judge, so they cannot nudge it.
+
+### Hedge words
+
+`toNotInventFactsFrom` and `toPreserveMeaningOf` count hedge words in the original and in the output. A hedge the rewrite adds can weaken a firm statement ("We cover water damage." as "We usually cover water damage."). A hedge it drops can overstate a promise ("up to 14 days" as "14 days").
+
+By default each change is a soft hit: it is listed in the verdict and the failure message, and the judge decides. A hedge change alone does not fail the test, and it is not sent to the judge.
+
+```
+findings:   - "usually": hedge word added, 0 in the original, 1 in the output (soft: may weaken a firm statement)
+```
+
+**Strict mode.** With `hedgeWords: { strict: true }`, any added or removed hedge is a hard hit instead: the test fails at the precheck, without a judge call, like any other hard hit. Use it where wording is a promise, such as policy, pricing or claims text. The judge prompt is the same in both modes, so switching does not make a calibration stale.
+
+```
+reason:     output adds or drops 1 hedge word compared with the original (hedgeWords.strict is on)
+findings:   - "usually": hedge word added, 0 in the original, 1 in the output (may weaken a firm statement)
+```
+
+The default list, matched case-insensitively and on whole words, is exported as `DEFAULT_HEDGE_WORDS`: usually, typically, generally, often, may, might, up to, around, approximately, in most cases, subject to, where applicable. Words are counted, so a second "may" is flagged too. "may" does not match "dismay" or "mayor", and a capitalised "May" in mid-sentence is read as the month. Number approximators such as "about" are not on the list: the [fact precheck](#matchers) covers them, as it checks the number itself ("1,200" for "1,180" fails unless a word such as "about" sits right before it).
+
+Change the list or turn on strict mode with `hedgeWords`, per call or once in the adapter defaults:
+
+```ts
+createTrustjudgeMatchers({
+  provider: myJudgeProvider,
+  hedgeWords: { add: ["normally", "as a rule"], remove: ["may"], strict: true },
+});
+```
+
+`remove` only takes words from the default list, so a typo such as "usualy" is an error rather than a word that quietly stays checked. To use only your own list, remove every default: `{ remove: [...DEFAULT_HEDGE_WORDS], add: [...] }`. A per-call `hedgeWords` is merged with the one in the adapter defaults, unlike other options, which replace the default: `add` and `remove` lists combine, and `strict` comes from the call if it sets it, otherwise from the defaults. So a per-call `{ add: ["normally"] }` keeps a strict default on, and only `{ strict: false }` turns it off for that call.
+
+**Expect some noise.** A word on the list does not always hedge: "You may cancel at any time" grants a right, and "deliver around the town centre" names a place. Across the 91 cases for these two matchers in the main, insurance and adversarial golden sets, the default list flags 4: `ins-023` (an added "usually" and "up to") and three adversarial cases that add or drop "around". One of those three, `adv-facts-16`, is labelled pass, so strict mode would fail it. Remove the words that are noise for your texts. [golden/hedges](golden/hedges) holds two example cases: a dropped "up to" (fail) and a kept "usually" (pass).
 
 **`context`** (`toNotInventFactsFrom`) is extra known facts, such as the company name or a launch date, that count as present in the original: `expect(rewrite).toNotInventFactsFrom(original, { context: "The company launched in 2025." })`. The precheck stops flagging them as invented, and the judge is told they are known (judge prompt v2, so calibrations made on v1 go stale). `allow` is the quieter cousin: it only silences the precheck. Without context, "We launched last year." becoming "We launched in 2025." is an invention, because the writer never gave the year. With `context: "This text was written in November 2026."` it is a soft hit instead, and the judge, which sees the context too, decides.
 
@@ -420,7 +452,8 @@ Matcher inputs (the original text, the AI output and your rubric) are **sent to 
 
 ## Roadmap
 
-- **Next: a free check for hedge words.** A deterministic precheck that flags hedges such as "usually" or "up to" added to a firm promise in the original, so cases like `ins-023` fail without relying on the judge ([what the judge misses](#what-the-judge-misses-on-money-text)).
+- **Measure the hedge-word check.** With `hedgeWords: { strict: true }`, `ins-023` now fails without the judge. The default stays soft, because the judge passed `ins-023` in all 3 runs and a hedge change is often a fair edit ([what the judge misses](#what-the-judge-misses-on-money-text)). More labelled cases will show whether some hedges should fail by default.
+- **Flag an approximator ("about", "around") added in front of a number that was exact in the original**, e.g. "We pay £500" → "We pay about £500".
 - **Flag dangerous markup with a free check.** A deterministic check that flags `<script>` tags and similar markup in AI output (event handler attributes such as `onclick`, `javascript:` links), so it is caught for free and consistently, instead of the judge deciding whether it is an attack ([known limitation](#prompt-injection)).
 - **Golden sets for the other judged matchers**, so they can get a real calibration verdict instead of "smoke-tested live".
 - **A WebdriverIO adapter** (`@trustjudge/wdio`) for native iOS and Android apps, once a real app transforms text on the device.
